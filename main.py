@@ -37,6 +37,7 @@ def main():
             k32.SetEvent(show)
         return 0
     k32.WaitForSingleObject(stop, 0)    # an old request is not for this run
+    core.protect_process()              # other programs running as you cannot end or freeze it; Exit and --stop still work
 
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication

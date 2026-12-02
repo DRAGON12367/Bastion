@@ -84,9 +84,16 @@ public class GuardJob extends JobService {
     /** Asks GitHub at most once a day for a newer Bastion. {version, apkUrl, page} or null. Never raises. */
     static String[] updateDue(Context c) {
         SharedPreferences p = c.getSharedPreferences("bastion", MODE_PRIVATE);
+        String mine;
+        try {
+            mine = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return null;
+        }
         if (System.currentTimeMillis() - p.getLong("updateChecked", 0) < 86_400_000L) {
             String v = p.getString("updateVersion", "");
-            return v.isEmpty() ? null : new String[]{v, p.getString("updateUrl", ""), p.getString("updatePage", "")};
+            // the remembered offer only counts while it is still newer than what is installed (not after the update went in)
+            return !Updates.isNewer(v, mine) ? null : new String[]{v, p.getString("updateUrl", ""), p.getString("updatePage", "")};
         }
         try {
             java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(Updates.API).openConnection();
@@ -104,8 +111,7 @@ public class GuardJob extends JobService {
             } finally {
                 h.disconnect();
             }
-            String current = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
-            String[] u = Updates.newer(json, current);
+            String[] u = Updates.newer(json, mine);
             p.edit().putLong("updateChecked", System.currentTimeMillis())
                     .putString("updateVersion", u == null ? "" : u[0]).putString("updateUrl", u == null ? "" : u[1]).putString("updatePage", u == null ? "" : u[2]).apply();
             return u;

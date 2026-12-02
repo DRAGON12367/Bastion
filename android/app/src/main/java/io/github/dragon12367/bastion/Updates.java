@@ -31,6 +31,12 @@ public final class Updates {
         return null;
     }
 
+    /** True when version `v` is newer than `current` (both "1.2.3"); false when either can't be read. */
+    public static boolean isNewer(String v, String current) {
+        int[] a = parse(v), b = parse(current);
+        return a != null && b != null && compare(a, b) > 0;
+    }
+
     static int[] parse(String s) {
         if (s == null) return null;
         Matcher m = Pattern.compile("v?(\\d{1,4})\\.(\\d{1,4})\\.(\\d{1,4})").matcher(s.trim());

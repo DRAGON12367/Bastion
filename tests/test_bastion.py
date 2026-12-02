@@ -1389,3 +1389,19 @@ def test_lockdown_cuts_off_any_unknown_program(ctx, monkeypatch, tmp_path):
     fw.seen.clear()
     fw.check_ins()
     assert cut == [evil]
+
+
+def test_update_button_comes_back_after_a_restart(ctx, monkeypatch, tmp_path):
+    state = tmp_path / "update.json"
+    state.write_text('{"checked": %f, "offered": "9.9.9"}' % time.time(), "utf8")     # checked minutes ago, before a restart
+    real = updater.State
+    monkeypatch.setattr(G.updater, "State", lambda: real(str(state)))
+    calls = []
+    offer = updater.Update("9.9.9", "page", "url", "0" * 64, 1, "")
+    monkeypatch.setattr(G.updater, "check", lambda: calls.append(1) or offer)
+    g = G.UpdateGuard(ctx)
+    g.setup()
+    g.step()
+    assert ctx.update == offer and calls == [1]       # asked again at start, so the button is back
+    g.step()
+    assert calls == [1]                                # then only once a day

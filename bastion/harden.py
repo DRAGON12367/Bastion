@@ -376,6 +376,23 @@ def release_script(path):
     ])
 
 
+def offline_script():
+    """Microsoft Defender Offline: restarts the PC and scans before Windows (and any rootkit) loads. About 15 minutes."""
+    return _steps(["Start-MpWDOScan"])
+
+
+def backup_on():
+    """OneDrive backing up Desktop or Documents, or File History set up."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            if any("onedrive" in str(winreg.QueryValueEx(k, n)[0]).lower() for n in ("Desktop", "Personal")):
+                return True
+    except OSError:
+        pass
+    fh = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "FileHistory" / "Configuration"
+    return fh.is_dir() and any(fh.glob("Config*.xml"))
+
+
 def status(d):
     """(name, on?, note) rows from DefenderGuard's last reading."""
     if not d:
@@ -395,5 +412,7 @@ def status(d):
         ("Strict mode", bool(d.get("strict")), "Blocks programs that are new and rare worldwide. Optional: it can block your own builds"),
         ("Dangerous-site blocking (Quad9)", quad9_on(), "Blocks known malware and phishing sites in every browser and app. Use the button below"),
         ("Secure Boot", reg_read(r"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1, "Stops rootkits that load before Windows"),
+        ("Windows up to date", 0 <= (d.get("upd") if d.get("upd") is not None else -1) < 45, "Newest update installed " + (f"{d['upd']} days ago" if (d.get("upd") if d.get("upd") is not None else -1) >= 0 else "at an unknown time")),
+        ("Backup", backup_on(), "OneDrive folder backup or File History. The only cure for ransomware"),
         ("Memory integrity", bool(d.get("hvci")), "Stops rootkits inside Windows. By hand: turn on virtualization (SVM or VT-x) in the BIOS, then Windows Security > Core isolation"),
     ]

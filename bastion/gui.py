@@ -494,6 +494,7 @@ class Window(QMainWindow):
         h = QHBoxLayout()
         h.addWidget(button("Strict mode: block new, rare programs", self.strict_on))
         h.addWidget(button("Turn strict mode off", self.strict_off))
+        h.addWidget(button("Rootkit check: Defender Offline (restarts PC)", self.offline_scan))
         h.addStretch()
         v.addLayout(h)
         h = QHBoxLayout()
@@ -890,6 +891,12 @@ class Window(QMainWindow):
                     "It can also block programs you build yourself, small tools and new game mods. If that happens, turn strict mode off here.\n\nWindows will ask for administrator approval."):
             self.h_text.setText("Waiting for Windows")
             self.work("harden", lambda: harden.run_elevated(harden.strict_on_script()))
+
+    def offline_scan(self):
+        if self.ask("Run Microsoft Defender Offline now?\n\nYOUR PC WILL RESTART within a minute and scan for about 15 minutes before Windows starts, "
+                    "where a rootkit cannot hide. Save your work and close your games first.\n\nResults: Windows Security > Protection history. Windows will ask for administrator approval."):
+            self.h_text.setText("Waiting for Windows")
+            self.work("harden", lambda: harden.run_elevated(harden.offline_script()))
 
     def strict_off(self):
         if self.ask("Turn strict mode off and put back the settings you had?"):

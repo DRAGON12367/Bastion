@@ -415,7 +415,15 @@ class ProcessGuard(Guard):
             if user_writable(exe) and not self._temp(low):
                 self.sideload(exe)
             if user_writable(exe) and (self._temp(low) or "\\downloads\\" in low):
-                self.ctx.examine(exe, self.label, running=p)
+                held = self.ctx.hold(p)         # frozen while it is checked, so it cannot act before the verdict
+                try:
+                    self.ctx.examine(exe, self.label, running=p)
+                finally:
+                    if held:
+                        try:
+                            p.resume()          # a caught program stays frozen: restrain() froze it a second time
+                        except psutil.Error:
+                            pass
             if user_writable(exe) and len(self.later) < 200:
                 self.later.append((time.time() + 8, p, exe))
         self.memory_due()
@@ -820,9 +828,9 @@ class DefenderGuard(Guard):
     label, every = "Defender", 600.0
     # Security Center says which antivirus is switched on (bits 12-15 of its state), so PCs that use another one are not told they are unprotected.
     SCRIPT = ("$av=@(Get-CimInstance -Namespace root/SecurityCenter2 AntiVirusProduct -ErrorAction SilentlyContinue | ?{(($_.productState -shr 12) -band 15) -eq 1 -and $_.displayName -notmatch 'Defender'} | %{$_.displayName}) -join ', ';"
-              "$ErrorActionPreference='SilentlyContinue'; $s=Get-MpComputerStatus; $p=Get-MpPreference; @{other=\"$av\";rt=[bool]$s.RealTimeProtectionEnabled;bm=[bool]$s.BehaviorMonitorEnabled;tp=[bool]$s.IsTamperProtected;"
+              "$ErrorActionPreference='SilentlyContinue'; $h=Get-HotFix|?{$_.InstalledOn}|sort InstalledOn -Descending|select -First 1; $s=Get-MpComputerStatus; $p=Get-MpPreference; @{other=\"$av\";rt=[bool]$s.RealTimeProtectionEnabled;bm=[bool]$s.BehaviorMonitorEnabled;tp=[bool]$s.IsTamperProtected;"
               "age=$s.AntivirusSignatureAge;full=$s.FullScanAge;quick=$s.QuickScanAge;np=[int]$p.EnableNetworkProtection;cfa=[int]$p.EnableControlledFolderAccess;"
-              "cloud=[int]$p.CloudBlockLevel;pua=[int]$p.PUAProtection;hvci=((Get-CimInstance -Namespace root/Microsoft/Windows/DeviceGuard Win32_DeviceGuard -ErrorAction SilentlyContinue).SecurityServicesRunning -contains 2);strict=(@($p.AttackSurfaceReductionRules_Ids|%{\"$_\".ToLower()}) -contains '01443614-cd74-433a-9ec2-2ecdbfb8e8f7');asr=@($p.AttackSurfaceReductionRules_Ids|?{$_}).Count}|ConvertTo-Json -Compress")
+              "upd=$(if($h){[int]((Get-Date)-$h.InstalledOn).TotalDays}else{-1});cloud=[int]$p.CloudBlockLevel;pua=[int]$p.PUAProtection;hvci=((Get-CimInstance -Namespace root/Microsoft/Windows/DeviceGuard Win32_DeviceGuard -ErrorAction SilentlyContinue).SecurityServicesRunning -contains 2);strict=(@($p.AttackSurfaceReductionRules_Ids|%{\"$_\".ToLower()}) -contains '01443614-cd74-433a-9ec2-2ecdbfb8e8f7');asr=@($p.AttackSurfaceReductionRules_Ids|?{$_}).Count}|ConvertTo-Json -Compress")
 
     def step(self):
         self.ctx.intel.auth_key = self.ctx.settings["abusech_key"]
@@ -833,6 +841,7 @@ class DefenderGuard(Guard):
         d = self.ctx.defender = json.loads(m.group(0))
         if self.ctx.settings["intel_updates"] and time.time() - self.ctx.intel.updated > 6 * 3600:
             self.ctx.intel.update()
+        self.basics(d)
         if d.get("other") and not d["rt"]:      # Windows has handed the job to another antivirus: Defender's own state means nothing then
             return
         if not d["rt"]:
@@ -851,6 +860,29 @@ class DefenderGuard(Guard):
                 run([str(exe), "-SignatureUpdate"], 300)
         if (d["age"] or 0) >= 4:
             self.ctx.log.add(HIGH, self.label, "Defender's virus definitions are old", f"{d['age']} days", "age")
+
+
+    nagged = 0.0
+
+    def basics(self, d):
+        """Once a day: Windows updates and a backup, the two things no guard can stand in for."""
+        if time.time() - self.nagged < 86400:
+            return
+        self.nagged = time.time()
+        if (d.get("upd") or 0) >= 45:
+            self.ctx.log.add(MEDIUM, "Windows", f"No Windows update installed for {d['upd']} days", "Settings > Windows Update > Check for updates. Old holes in Windows are how most malware gets in.", "winupdate")
+        if not harden.backup_on():
+            self.ctx.log.add(LOW, "Windows", "No backup found", "Turn on OneDrive folder backup or File History (Control Panel), or copy your files to a USB drive now and then. "
+                             "A backup is the only cure for ransomware.", "backup")
+
+
+class TamperGuard(Guard):
+    """Notices another program rewriting Bastion's settings (switching guards off, allowing itself) and puts them back."""
+    label, every = "Self-protection", 5.0
+
+    def step(self):
+        if self.ctx.settings.tampered():
+            self.ctx.log.add(HIGH, self.label, "Another program changed Bastion's settings", "They were put back. If you did not edit settings.json by hand, run a full scan.", "settings")
 
 
 class RatGuard(Guard):
@@ -1498,17 +1530,19 @@ class UpdateGuard(Guard):
 
     def setup(self):
         self.upd = updater.State()
+        self.fresh = False              # asked GitHub since Bastion started: the Update button must survive restarts, not wait a day
 
     def status(self):
         return "on" if self.ctx.settings["check_updates"] else "switched off"
 
     def step(self):
-        if not self.ctx.settings["check_updates"] or not self.upd.due():
+        if not self.ctx.settings["check_updates"] or (self.fresh and not self.upd.due()):
             return
         try:
             u = updater.check()
         except (requests.RequestException, ValueError):
             return                      # offline: try again next hour, without calling the guard broken
+        self.fresh = True
         self.upd.mark(u.version if u else "")
         self.ctx.update = u
         if u:
@@ -1564,7 +1598,7 @@ class Context:
         self.held = {}       # pid -> (psutil.Process, why)
 
     def start(self):
-        self.guards = [self.ransom, FileGuard(self), ProcessGuard(self), StartupGuard(self), NetworkGuard(self), DriveGuard(self), DefenderGuard(self), RatGuard(self), RootkitGuard(self), FirewallGuard(self), DnsGuard(self), AIGuard(self), ScanGuard(self), WebGuard(self), UpdateGuard(self)]
+        self.guards = [self.ransom, FileGuard(self), ProcessGuard(self), StartupGuard(self), NetworkGuard(self), DriveGuard(self), DefenderGuard(self), RatGuard(self), RootkitGuard(self), FirewallGuard(self), DnsGuard(self), TamperGuard(self), AIGuard(self), ScanGuard(self), WebGuard(self), UpdateGuard(self)]
         self.log.listeners.append(self.ai.offer)
         for g in self.guards:
             g.start()
@@ -1600,6 +1634,19 @@ class Context:
                 level = HIGH if r.verdict == E.DANGEROUS else MEDIUM
                 self.log.add(level, source, f"{E.VERDICTS[r.verdict]} file", f"{path}\n{why}\nDefender: {verdict}. Nothing was removed; you decide.", path)
         return r
+
+    def hold(self, proc):
+        """Freezes a program that has just started from Downloads or Temp while it is checked. True when it was frozen."""
+        if not (self.settings["auto_respond"] and self.settings["hold_new"]):
+            return False
+        try:
+            exe = proc.exe()
+            if proc.pid in {os.getpid()} | {p.pid for p in psutil.Process().parents()} or self.settings.allowed(exe) or not user_writable(exe):
+                return False
+            proc.suspend()
+            return True
+        except (psutil.Error, OSError):
+            return False
 
     def restrain(self, proc, why, tool=False):
         """Freezes (never kills) an unsigned program in a user folder. Signed programs, Windows and Bastion itself are never touched,

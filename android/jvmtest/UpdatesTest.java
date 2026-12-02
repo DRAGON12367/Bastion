@@ -30,6 +30,9 @@ public class UpdatesTest {
             String[] r = Updates.newer(real, "1.0.0");
             check(r != null && r[1].startsWith(Updates.DOWNLOADS), "the real latest release offers an update to a 1.0.0 phone: " + (r == null ? "none" : r[0]));
         }
+        check(Updates.isNewer("1.8.1", "1.8.0") && !Updates.isNewer("1.8.0", "1.8.0") && !Updates.isNewer("1.7.0", "1.8.0") && !Updates.isNewer("", "1.8.0"),
+                "a remembered offer stops once that version is installed");
+
         System.out.println(failed == 0 ? "\nALL PASSED" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

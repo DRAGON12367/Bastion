@@ -478,7 +478,7 @@ class Engine:
                     res.score, res.verdict = 100, DANGEROUS if trusted else MALWARE
                     res.reasons.append("matches a known malware sample" + (", although it is signed" if trusted else ""))
                     return res
-                if not trusted or thorough:
+                if not trusted or thorough or is_pe and from_internet(p):    # signed malware is downloaded too: a signature only proves who, not what
                     f.seek(0)
                     data = f.read(min(size, MAX_READ))
                     if not (quiet_js and ext == ".js" and not WSH.search(data[:2_000_000])):

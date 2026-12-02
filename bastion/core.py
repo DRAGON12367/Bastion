@@ -10,7 +10,7 @@ import time
 import winreg
 from pathlib import Path
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 NO_WINDOW = 0x08000000
 FROZEN = bool(getattr(sys, "frozen", False))
 ROOT = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent.parent
@@ -35,6 +35,7 @@ DEFAULTS = {
     "install_id": "",          # a random id made on this PC; only ever sent if usage_ping is on
     "stopped_by_user": False,  # Exit was chosen: the keep-alive task must not bring it back
     "lockdown": False,         # with the firewall helper: cut off every unknown unsigned program in user folders that uses the network
+    "hold_new": True,          # freeze a program just started from Downloads or Temp until its check is done
     "allow": [],               # paths or sha256 the user trusts
 }
 
@@ -44,8 +45,10 @@ class Settings:
         self.path = Path(path or DATA / "settings.json")
         self._d = dict(DEFAULTS)
         self._lock = threading.Lock()
+        self._mine = None       # the text this program last wrote or read: anything else on disk came from someone else
         try:
-            d = json.loads(self.path.read_text("utf8"))
+            self._mine = self.path.read_text("utf8")
+            d = json.loads(self._mine)
             self._d.update({k: v for k, v in d.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])})      # a damaged file must not break the guard
         except (OSError, ValueError, AttributeError):
             pass
@@ -56,9 +59,29 @@ class Settings:
     def __setitem__(self, k, v):
         with self._lock:
             self._d[k] = v
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self._d, indent=1), "utf8")
-            os.replace(tmp, self.path)
+            self._write()
+
+    def _write(self):
+        text = json.dumps(self._d, indent=1)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(text, "utf8")
+        os.replace(tmp, self.path)
+        self._mine = text
+
+    def tampered(self):
+        """True when another program changed or deleted the settings file. The settings in memory are put back on disk."""
+        with self._lock:
+            try:
+                now = self.path.read_text("utf8")
+            except OSError:
+                now = None
+            if self._mine is None or now == self._mine:
+                return False
+            try:
+                self._write()
+            except OSError:
+                pass
+            return True
 
     def allowed(self, *keys):
         allow = {str(a).lower() for a in self._d["allow"]}
@@ -190,7 +213,7 @@ def autostart_on():
 
 
 def set_autostart(on):
-    """Run key starts it at sign-in; a task looks every 2 minutes and starts it again if it was closed by anything but Exit."""
+    """Run key starts it at sign-in; a task looks every minute and starts it again if it was closed by anything but Exit."""
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
         if on:
             winreg.SetValueEx(k, "Bastion", 0, winreg.REG_SZ, launch_command())
@@ -205,11 +228,27 @@ def set_autostart(on):
         # schtasks' own defaults skip battery power and end whatever the task started after 72 hours; a guard needs neither
         return powershell("$ErrorActionPreference='Stop'; "
                           f"$a=New-ScheduledTaskAction -Execute {q(exe)} -Argument {q(args + ' --keepalive')}; "
-                          "$t=New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 2); "
+                          "$t=New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1); "
                           "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable "
                           "-ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 5; "
                           f"Register-ScheduledTask -TaskName {q(TASK)} -Action $a -Trigger $t -Settings $s -Force | Out-Null")
     return run(["schtasks", "/delete", "/f", "/tn", TASK])
+
+
+def protect_process():
+    """Other programs running as you are refused the rights to end, freeze, or write into Bastion. Exit, --stop and the installer still work,
+    because they ask Bastion to close itself. Administrators with debug rights, or malware that rewrites this rule, can still get past it."""
+    sd, k32, adv = ctypes.c_void_p(), ctypes.windll.kernel32, ctypes.windll.advapi32
+    # deny everyone: terminate 0x1, create thread 0x2, vm operation 0x8, vm write 0x20, dup handle 0x40, set info 0x200, suspend/resume 0x800, write DAC 0x40000.
+    # The OWNER RIGHTS entry takes away the owner's automatic right to rewrite this rule.
+    sddl = "D:(D;;0x40A6B;;;OW)(D;;0x40A6B;;;WD)(A;;0x1FFFFF;;;WD)"
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(sd), None):
+        return False
+    try:
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        return bool(adv.SetKernelObjectSecurity(ctypes.c_void_p(k32.GetCurrentProcess()), 4, sd))
+    finally:
+        k32.LocalFree(sd)
 
 
 def remove_traces():

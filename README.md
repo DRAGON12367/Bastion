@@ -62,14 +62,13 @@ What the Android app checks depends on the Android version. Phones on Android 9 
 
 ## What it does not do
 No program catches everything, and this one has limits you should know:
-- It has no kernel driver, so a deep enough rootkit can hide from it. Use Microsoft Defender Offline for that.
-- It checks programs a fraction of a second after they start, not before.
-- Programs signed by a trusted publisher are only checked by hash unless you choose the thorough scan.
+- It has no kernel driver (that needs a Microsoft-signed driver), so a deep enough rootkit can hide from it. The Hardening page has a **Defender Offline** button that restarts the PC and scans before Windows loads, where rootkits cannot hide.
+- It sees a new program a fraction of a second after it starts. A program started from Downloads or Temp is **frozen at that moment** and only let go once its check is clean, so it cannot act before the verdict. Programs elsewhere are checked while they run. Strict mode on the Hardening page makes Defender block new, rare programs before they start.
+- Signed programs **downloaded from the internet** are now checked in full, like unsigned ones. Signed programs already on the PC are checked by hash unless you choose the thorough scan.
 - Signatures can be wrong. A match is shown to you; only exact known-malware hashes are quarantined by themselves, and you can undo that.
-- Malware running as you can stop it or change its settings. It is restarted every 2 minutes, not protected the way an antivirus service is.
-- Without administrator rights some Windows files cannot be read. Results say how many.
-
-Keep Windows updated, keep a real antivirus on, and keep backups.
+- Other programs running as you can no longer end, freeze or write into Bastion (use Exit in the tray to close it). A program that rewrites its settings is caught within 5 seconds and the settings are put back. It is restarted within a minute if anything else closes it. An administrator-level attacker can still get past this, as with any program that is not a Windows service.
+- Without administrator rights some Windows files cannot be read. A full scan hands those folders and files to Defender, which runs as SYSTEM, and the results say how many it checked.
+- It reminds you once a day if Windows has not installed an update in 45 days or no backup (OneDrive folder backup or File History) is set up. Keep Windows updated, keep a real antivirus on, and keep backups.
 
 ## Checking the download
 **[VirusTotal scan of v1.0.0](https://www.virustotal.com/gui/file/8e27244b60c6e50984f0615e1ba06ae623418aa486f37b80517ede8acd3f234e)** — 3 of ~70 engines flag it with generic/heuristic detections, which is normal for an unsigned installer built with PyInstaller. See SECURITY.md.

@@ -13,7 +13,7 @@ from pathlib import Path
 import psutil
 
 from . import engine as E
-from .core import DATA, folders, playing, powershell
+from .core import CRITICAL, DATA, folders, playing, powershell
 
 VERSION = "2"
 SKIP_ATTR = 0x400 | 0x1000 | 0x40000 | 0x400000      # links, and cloud files that would be downloaded just by reading them
@@ -53,6 +53,7 @@ class Scanner:
         self.checkers, self.walkers = threads or max(3, min(12, cpu - 4)), max(2, min(6, cpu // 2))
         self.seen = self.checked = self.unchanged = self.denied = self.errors = self.bytes = 0
         self.found, self.now, self.walking, self.waiting = [], "", True, False
+        self.closed, self.handed, self.av_found = [], 0, []    # what Bastion could not open is handed to Defender, which runs as SYSTEM
         self.began = time.time()
         self.lock, self.big = threading.Lock(), threading.Semaphore(3)
         self.dirs, self.files = queue.LifoQueue(), queue.Queue(6000)
@@ -147,6 +148,8 @@ class Scanner:
             except OSError:
                 with self.lock:
                     self.denied += 1
+                    if len(self.closed) < 60:
+                        self.closed.append(d)
             finally:
                 with self.lock:
                     self.pending -= 1
@@ -235,6 +238,8 @@ class Scanner:
                 self.bytes += st.st_size
                 if r.error:
                     self.errors += 1
+                    if len(self.closed) < 60 and os.path.splitext(path)[1].lower() in E.RISKY | {".exe", ".dll", ".sys"}:
+                        self.closed.append(path)
                 elif r.verdict > E.CLEAN or self._streams(r, path):
                     self.found.append(r)
                 else:
@@ -344,6 +349,14 @@ def full(ctx, cancel, thorough=False, remember=True, progress=None, polite=False
     s.system, s.programs, s.drivers = system_check(ctx)
     s.found += s.system
     s.run(whole_computer(), progress)
+    for path in s.closed:
+        if cancel.is_set():
+            break
+        verdict, note = E.defender_scan(path, 900)
+        s.handed += verdict != "unknown"
+        if verdict == "threat":
+            s.av_found.append(path)
+            ctx.log.add(CRITICAL, "Scan", "Defender found a threat where Bastion could not look", f"{path}\n{note}", path)
     if not cancel.is_set():
         try:
             LAST.write_text(json.dumps({"at": time.time(), "seen": s.seen, "found": len(s.found), "seconds": s.seconds, "rules": s.engine.rules.count}), "utf8")
@@ -356,7 +369,8 @@ def summary(s):
     m, sec = divmod(int(s.seconds), 60)
     out = f"{'Stopped early' if s.cancel.is_set() else 'Finished'} in {m}:{sec:02d}. {s.seen:,} files seen, {s.checked:,} checked ({s.bytes / 1e9:.1f} GB), {s.unchanged:,} unchanged since last time. {len(s.found)} to look at."
     if s.errors or s.denied:
-        out += f" Could not open {s.errors:,} files and {s.denied:,} folders (usually Windows' own)."
+        out += f" Could not open {s.errors:,} files and {s.denied:,} folders (usually Windows' own); Defender checked {s.handed} of them for it"
+        out += f" and found {len(s.av_found)} threats." if s.av_found else "."
     if not s.engine.rules.count:
         out += " Malware signatures were not available, so this was rules only."
     return out

@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.0 (Windows)
+Closing the gaps listed under "What it does not do".
+
+- **Frozen until checked.** A program started from Downloads or Temp is frozen the moment Bastion sees it and let go only when its check is clean. Malware stays frozen. Setting: hold_new (on).
+- **Signed downloads checked in full.** A signed program that came from the internet gets the same full check as an unsigned one: a signature proves who made it, not that it is safe.
+- **Self-protection.** Other programs running as you can no longer end, freeze or inject into Bastion. Settings changed by another program are put back within 5 seconds, with an alert. The keep-alive task now looks every minute instead of every 2.
+- **Scans reach locked places.** Folders and risky files Bastion cannot open during a full scan are handed to Defender, which runs as SYSTEM.
+- **Rootkit check button.** Hardening page: Defender Offline restarts the PC and scans before Windows loads.
+- **The basics.** Hardening page and a daily reminder: Windows updates (45 days) and a backup (OneDrive folder backup or File History).
+- **Update offers** now survive a restart of Bastion.
+
 ## v1.8.0 (Windows + Android)
 Firewalls on both devices.
 
