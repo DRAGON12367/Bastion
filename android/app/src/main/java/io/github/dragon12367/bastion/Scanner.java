@@ -224,6 +224,7 @@ public final class Scanner {
                         case "android.permission.ACCESS_FINE_LOCATION": f.fineLocation = true; break;
                         case "android.permission.ACCESS_BACKGROUND_LOCATION": f.backgroundLocation = true; break;
                         case "android.permission.READ_CONTACTS": f.contacts = true; break;
+                        case "android.permission.CALL_PHONE": case "android.permission.ANSWER_PHONE_CALLS": case "android.permission.PROCESS_OUTGOING_CALLS": f.phoneCalls = true; break;
                         default: break;
                     }
                 }
@@ -231,7 +232,9 @@ public final class Scanner {
                 int uid = pi.applicationInfo.uid;
                 if (asked.contains("android.permission.SYSTEM_ALERT_WINDOW")) f.overlayAllowed = allowed(ops, "android:system_alert_window", uid, f.pkg);
                 if (asked.contains("android.permission.REQUEST_INSTALL_PACKAGES")) f.canInstallApps = allowed(ops, "android:request_install_packages", uid, f.pkg);
+                if (asked.contains("android.permission.PACKAGE_USAGE_STATS")) f.usageAccess = allowed(ops, "android:get_usage_stats", uid, f.pkg);
             }
+            f.recentInstall = System.currentTimeMillis() - pi.firstInstallTime < 7L * 24 * 3600 * 1000;
             Judge.Verdict v = Judge.judge(f, badPkgs, badCerts, trusted);
             if (v.level > Judge.NONE) r.apps.add(new AppResult(f, v));
         }

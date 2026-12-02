@@ -87,6 +87,23 @@ public class JudgeTest {
         check(Judge.patchAgeDays("2026-11-01", Judge.patchAgeDays("2026-11-01", 0) >= 0 ? 1_795_000_000_000L : 0) >= 0, "patch date parses");
         check(Judge.patchAgeDays("not a date", 0) == -1, "a bad patch date is reported as unknown");
 
+        // v1.7: malware-family combinations and disguises
+        Judge.Facts bank = app("com.flashlight.pro.tools");
+        bank.fromStore = false; bank.accessibilityOn = true; bank.overlayAllowed = true; bank.sms = true;
+        Judge.Verdict bv = Judge.judge(bank, none, none, trusted);
+        check(bv.level == Judge.CHECK && bv.reasons.toString().contains("banking trojans"), "a sideloaded app with screen control, overlays and SMS is a banking-trojan check");
+
+        Judge.Facts fake = app("com.android.sysupdate.helper");
+        fake.label = "System Update"; fake.fromStore = false; fake.notificationListenerOn = true; fake.recentInstall = true; fake.usageAccess = true;
+        Judge.Verdict fv = Judge.judge(fake, none, none, trusted);
+        check(fv.level == Judge.CHECK && fv.reasons.toString().contains("name of a system part"), "a sideloaded 'System Update' that reads notifications is a check");
+
+        Judge.Facts realChrome = app("com.android.chrome");
+        realChrome.label = "Chrome"; realChrome.microphone = true; realChrome.camera = true; realChrome.fineLocation = true;
+        check(Judge.judge(realChrome, none, none, trusted).level == Judge.NONE, "the real Chrome from the store is not flagged for its name");
+
+        check(Judge.disguised(" Google Play Services ") && Judge.disguised("Android System WebView+") && !Judge.disguised("Google Maps Go") && !Judge.disguised("Signal"), "disguise names match exactly, not loosely");
+
         System.out.println(failed == 0 ? "\nALL PASSED" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

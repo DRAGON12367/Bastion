@@ -16,6 +16,19 @@ public final class Judge {
         public boolean system, fromStore, hasLauncherIcon = true;
         public boolean accessibilityOn, deviceAdminOn, notificationListenerOn, overlayAllowed, canInstallApps;
         public boolean sms, callLog, microphone, camera, fineLocation, backgroundLocation, contacts;
+        public boolean usageAccess, phoneCalls, recentInstall;     // v1.7
+    }
+
+    /** Names fake apps hide behind (exact app labels, lower case). Real ones are system apps or come from a store, so they are never judged by this. */
+    static final Set<String> DISGUISES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "system", "system update", "system service", "system services", "android system", "android update", "android services", "settings",
+            "update", "software update", "google", "google play", "play store", "google play store", "play services", "google play services",
+            "chrome", "whatsapp", "security", "security update", "device care", "battery", "wi-fi", "wifi", "sim toolkit", "phone services"));
+
+    /** True when an app from outside the stores carries the name of a part of Android or a famous app: how banking trojans and spyware hide. */
+    public static boolean disguised(String label) {
+        String s = label == null ? "" : label.trim().toLowerCase(Locale.ROOT);
+        return DISGUISES.contains(s) || s.startsWith("android system") || s.startsWith("google play");
     }
 
     public static final class Verdict {
@@ -52,6 +65,14 @@ public final class Judge {
         add(v, f.fineLocation && !f.backgroundLocation, 5, "Can see your exact location");
         add(v, f.camera, 5, "Can use the camera");
         add(v, f.contacts, 5, "Can read your contacts");
+        add(v, f.usageAccess, 10, "Sees which apps you use and when");
+        add(v, f.phoneCalls, 10, "Can make or redirect phone calls");
+        add(v, f.recentInstall && !f.fromStore, 10, "Was installed from outside a store in the last week");
+        add(v, !f.fromStore && disguised(f.label), 25, "Uses the name of a system part or famous app, but did not come from a store");
+        // Combinations: one permission rarely means much, but these sets are what whole malware families need.
+        add(v, f.accessibilityOn && f.overlayAllowed && f.sms, 25, "Has the exact mix banking trojans use: screen control, fake log-in windows and your text-message codes");
+        add(v, (f.sms || f.callLog) && f.microphone && (f.fineLocation || f.backgroundLocation) && (!f.hasLauncherIcon || f.notificationListenerOn), 20,
+                "Has the full spyware kit: listens, tracks you and reads your messages, while keeping out of sight");
 
         boolean outsideOrHidden = !f.fromStore || !f.hasLauncherIcon;
         if (v.score >= 70 && outsideOrHidden) {

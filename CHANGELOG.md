@@ -1,7 +1,10 @@
 # Changelog
 
-## v1.7.0 (Windows)
+## v1.7.0 (Windows + Android)
 Active firewall response, sharper detection and a sleeker look.
+
+- **Android: smarter app check.** Flags the exact permission mix banking trojans use (screen control + fake log-in windows + text-message codes) and the full spyware kit (listening, tracking and reading messages while out of sight). Also weighs apps from outside a store that use the name of a part of Android or a famous app ("System Update", "Google Play Services"), apps that see which apps you use, apps that can make or redirect calls, and sideloads from the last week. Real store and system apps are never judged by their name.
+- **Android: glass look.** Rounded translucent panels with a soft accent glow, matching Windows.
 
 - **Firewall cut-off helper (optional, Hardening page).** You approve it once, then programs Bastion catches are blocked by the firewall in both directions within seconds, even while you are away. It only cuts off unsigned programs in your own folders, and only when automatic responses are on. The helper can only add blocks, so malware cannot use it to free itself; releasing a program asks Windows for approval.
 - **What gets cut off:** hidden unsigned programs checking in with a server on a timer, programs using remote-control-trojan ports (njRAT, AsyncRAT, Remcos, Quasar, DarkComet, Metasploit) or coin-mining pool ports, worm-like sweeps of file sharing, Remote Desktop or SSH across 15+ machines in a minute, and unsigned programs talking to known malware servers.

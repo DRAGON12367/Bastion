@@ -79,31 +79,23 @@ final class Hud {
         @Override
         public void draw(Canvas c) {
             Rect b = getBounds();
-            float l = b.left + d, t = b.top + d, r = b.right - d, bt = b.bottom - d, k = 12 * d, L = 16 * d;
+            // v1.7 glass card: rounded, translucent, a hairline border and one short accent glow along the top (matches Windows)
+            float l = b.left + d, t = b.top + d, r = b.right - d, bt = b.bottom - d, k = 12 * d, L = 28 * d;
             path.reset();
-            path.moveTo(l + k, t);
-            path.lineTo(r, t);
-            path.lineTo(r, bt - k);
-            path.lineTo(r - k, bt);
-            path.lineTo(l, bt);
-            path.lineTo(l, t + k);
-            path.close();
+            path.addRoundRect(new android.graphics.RectF(l, t, r, bt), k, k, Path.Direction.CW);
             paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new LinearGradient(0, t, 0, bt, 0xD80A2232, 0xD8061622, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, t, 0, bt, 0xA60E2638, 0x9E07141F, Shader.TileMode.CLAMP));
             c.drawPath(path, paint);
             paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(d);
-            paint.setColor(0xFF16506A);
+            paint.setColor(0x283FD8FF);
             c.drawPath(path, paint);
             paint.setStrokeWidth(2 * d);
-            paint.setColor(accent);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setShader(new LinearGradient(l + k, t, l + k + 2 * L, t, accent, accent & 0x00FFFFFF, Shader.TileMode.CLAMP));
             c.drawLine(l + k, t, l + k + 2 * L, t, paint);
-            c.drawLine(r - L, t, r, t, paint);
-            c.drawLine(r, t, r, t + L, paint);
-            c.drawLine(l, bt, l + L, bt, paint);
-            c.drawLine(l, bt, l, bt - L, paint);
-            c.drawLine(r - k, bt, r - k - 2 * L, bt, paint);
+            paint.setShader(null);
         }
 
         @Override public void setAlpha(int a) { }
