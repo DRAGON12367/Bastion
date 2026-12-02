@@ -57,8 +57,8 @@
   <!-- title block -->
   <text x="380" y="150" font-family="Bahnschrift, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="12" textLength="520" lengthAdjust="spacingAndGlyphs" fill="url(#title)">BASTION</text>
   <text x="384" y="186" font-family="Consolas, 'Courier New', monospace" font-size="16" letter-spacing="5" fill="#3fd8ff">AUTONOMOUS DEFENSE GRID // WINDOWS · ANDROID</text>
-  <text x="384" y="240" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="26" fill="#e9fbff">The second line of defence that sits beside your antivirus</text>
-  <text x="384" y="274" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" fill="#8fb3c4">and freezes what slips past it.</text>
+  <text x="384" y="240" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="26" fill="#e9fbff">Your PC's own defence grid, with its own engine.</text>
+  <text x="384" y="274" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" fill="#8fb3c4">It catches what malware does, not only what it is.</text>
 
   <!-- live readouts -->
   <g font-family="Consolas, 'Courier New', monospace" font-size="15" fill="#7fe7ff">

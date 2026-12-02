@@ -1,4 +1,4 @@
-"""Switching on Defender's advanced layers. Needs administrator approval (Windows asks). What was set before is saved first, so it can be undone."""
+"""Switching on Windows' built-in protection layers (optional extras; Bastion does not depend on them). Needs administrator approval (Windows asks). What was set before is saved first, so it can be undone."""
 import base64
 import ctypes
 import hashlib
@@ -400,7 +400,7 @@ def status(d):
     return [
         ("Real-time protection", d["rt"], "Checks every file as it is opened"),
         ("Behaviour monitoring", d["bm"], "Watches what programs do"),
-        ("Tamper protection", d["tp"], "Stops malware switching Defender off"),
+        ("Tamper protection", d["tp"], "Stops malware switching Windows' antivirus off"),
         ("Unwanted-app blocking", d["pua"] == 1, "Adware and bundled junk"),
         ("Network protection", d["np"] == 1, "Blocks known bad sites in every program"),
         ("Strong cloud blocking", d["cloud"] >= 2, "Blocks brand-new threats sooner"),

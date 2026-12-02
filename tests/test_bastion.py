@@ -558,7 +558,7 @@ def test_other_antivirus_is_respected(ctx, monkeypatch):
     monkeypatch.setattr(G, "run", lambda *a: (1, ""))
     g.ages = lambda: (0, 0)
     g.step()
-    assert ctx.log.latest(1, core.CRITICAL)
+    assert ctx.log.latest(1, core.LOW) and not ctx.log.latest(1, core.HIGH)     # told, calmly: Bastion is the guard either way
 
 
 def test_any_user_name(monkeypatch, tmp_path):
@@ -1145,7 +1145,7 @@ def test_window_is_honest(ctx):
     w = Window(ctx)
     assert w.summary()[0] != GOOD                 # nothing running yet: must not claim protection
     ctx.defender = dict(rt=False, bm=True, tp=True, age=0, full=0, quick=0, np=1, cfa=2, cloud=2, pua=1, asr=15)
-    assert w.summary()[1] == "Defender is off"
+    assert w.summary()[0] != GOOD and w.summary()[1] != "Defender is off"     # Bastion's state never hangs on Windows' antivirus
     ctx.defender["rt"] = True
 
     class Fake:

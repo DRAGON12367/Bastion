@@ -60,6 +60,6 @@
     </g>
     <text x="40" y="350" font-size="19" font-weight="600" fill="#e9fbff">And if it was ransomware:</text>
     <text x="40" y="378" font-size="16" fill="#8fb3c4">hidden bait files in your folders trip within seconds of being touched, and the program writing hardest is frozen, not killed, so you can decide.</text>
-    <text x="40" y="430" font-family="Consolas, monospace" font-size="13" fill="#5f8091">Demo of real features. Timings are typical, not guaranteed. No tool catches everything: keep Defender on and keep backups.</text>
+    <text x="40" y="430" font-family="Consolas, monospace" font-size="13" fill="#5f8091">Demo of real features. Timings are typical, not guaranteed. No tool catches everything: keep Windows updated and keep backups.</text>
   </g>
 </svg>

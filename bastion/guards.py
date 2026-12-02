@@ -36,9 +36,9 @@ COMMANDS = [(n, re.compile(rx, re.I), lvl, why) for n, rx, lvl, why in [
     ("wmic.exe", r"shadowcopy\s+delete", CRITICAL, "deleting Windows recovery copies"),
     ("wbadmin.exe", r"delete\s+(catalog|systemstatebackup)", CRITICAL, "deleting Windows backups"),
     ("bcdedit.exe", r"recoveryenabled\s+no|ignoreallfailures", CRITICAL, "switching off Windows recovery"),
-    ("powershell.exe", r"set-mppreference.*-disable\w+\s+(\$true|1)", CRITICAL, "switching off Defender"),
-    ("pwsh.exe", r"set-mppreference.*-disable\w+\s+(\$true|1)", CRITICAL, "switching off Defender"),
-    ("powershell.exe", r"add-mppreference.*-exclusion", HIGH, "telling Defender to ignore something"),
+    ("powershell.exe", r"set-mppreference.*-disable\w+\s+(\$true|1)", CRITICAL, "switching off Windows' antivirus"),
+    ("pwsh.exe", r"set-mppreference.*-disable\w+\s+(\$true|1)", CRITICAL, "switching off Windows' antivirus"),
+    ("powershell.exe", r"add-mppreference.*-exclusion", HIGH, "telling Windows' antivirus to ignore something"),
     ("powershell.exe", r"(downloadstring|invoke-webrequest|invoke-restmethod|\biwr\b|\birm\b|frombase64string).*(\biex\b|invoke-expression)|(\biex\b|invoke-expression).*(downloadstring|invoke-webrequest|\biwr\b|frombase64string)", HIGH, "running code straight from the internet or hidden text"),
     ("mshta.exe", r"https?:|javascript:|vbscript:", HIGH, "running a script from the web"),
     ("regsvr32.exe", r"/i:\s*https?:|scrobj", HIGH, "loading a script from the web"),
@@ -48,7 +48,7 @@ COMMANDS = [(n, re.compile(rx, re.I), lvl, why) for n, rx, lvl, why in [
     ("netsh.exe", r"advfirewall\s+set\s+\w+\s+state\s+off", HIGH, "switching off the firewall"),
     ("reg.exe", r"save\s+hk(lm|ey_local_machine)\\(sam|security|system)\b", CRITICAL, "copying stored Windows passwords"),
     ("rundll32.exe", r"comsvcs.*minidump", CRITICAL, "copying passwords from Windows' memory"),
-    ("reg.exe", r"add.*disable(antispyware|realtimemonitoring|behaviormonitoring)", CRITICAL, "switching off Defender"),
+    ("reg.exe", r"add.*disable(antispyware|realtimemonitoring|behaviormonitoring)", CRITICAL, "switching off Windows' antivirus"),
     ("sc.exe", r"(stop|config|delete)\s+(windefend|wscsvc|mpssvc|securityhealthservice)", CRITICAL, "switching off Windows security"),
     ("reg.exe", r"add.*(ms-settings|mscfile)\\+shell\\+open\\+command", CRITICAL, "sneaking past the administrator prompt"),
     ("fsutil.exe", r"usn\s+deletejournal", HIGH, "wiping traces of file changes"),
@@ -286,13 +286,14 @@ class Guard(threading.Thread):
 
 
 class FileGuard(Guard):
-    """New and changed files where things arrive: judged by Bastion's rules, then by Defender when anything looks off."""
+    """New and changed files where things arrive: judged by Bastion's own engine (and, if present, Windows' built-in scanner as a second opinion)."""
     label, every = "Files", 0.1
 
     def setup(self):
         if getattr(self, "obs", None):
             self.teardown()
         self.q, self.queued = queue.Queue(20000), set()
+        self.spill = deque(maxlen=500_000)     # a burst bigger than the queue waits here: every file is still checked
         self.seen = {}
         self.obs = Observer()
         guard = self
@@ -338,12 +339,14 @@ class FileGuard(Guard):
             self.queued.add(path)
             self.q.put_nowait((time.time(), path))
         except queue.Full:
-            self.queued.discard(path)
-            self.ctx.log.add(LOW, self.label, "Too many new files at once; some were left to Defender")
+            self.spill.append(path)
+            self.ctx.log.add(INFO, self.label, "Many new files at once; Bastion is working through them")
 
     def step(self):
         if not self.obs.is_alive():
             raise RuntimeError("file watcher stopped")
+        while self.spill and not self.q.full():
+            self.q.put_nowait((time.time(), self.spill.popleft()))
         self.one()
 
     def one(self):
@@ -761,7 +764,7 @@ class DriveGuard(Guard):
                 continue
             verdict, why = E.defender_scan(f"{c}:\\", 1800)
             self.ctx.log.add(HIGH if bad or verdict == "threat" else INFO, self.label,
-                             f"USB drive {c}: " + ("has suspicious files" if bad or verdict == "threat" else "looks clean" if verdict == "clean" else "Defender could not check it"), why)
+                             f"USB drive {c}: " + ("has suspicious files" if bad or verdict == "threat" else "looks clean" if verdict == "clean" else "could not be checked"), why)
         self.have = now
 
 
@@ -786,7 +789,8 @@ def scan_due(full, quick, idle):
 
 
 class DefenderGuard(Guard):
-    """Watches the watchman: Defender on, up to date, not tampered with. Scans on a schedule. Keeps the block lists fresh."""
+    """Windows' built-in antivirus as an optional extra layer: Bastion never depends on it. Reports its state, schedules its scans when it is on,
+    and keeps Bastion's own block lists fresh."""
     scanning, finished, asked = None, (None, None), 0.0
     # Defender's own "days since" counters also count scans that were stopped, so only its log of finished scans is believed.
     FINISHED = ("$o=@(); foreach ($n in 2,1) { $x=\"*[System[(EventID=1001)] and EventData[Data[@Name='Scan Parameters Index']='$n']]\"; "
@@ -825,7 +829,8 @@ class DefenderGuard(Guard):
         self.scanning = threading.Thread(target=go, daemon=True, name="scheduled scan")
         self.scanning.start()
 
-    label, every = "Defender", 600.0
+    label, every = "Built-in AV", 600.0
+    ABSENT = dict(other="", rt=False, bm=False, tp=False, age=0, full=None, quick=None, np=0, cfa=0, cloud=0, pua=0, hvci=False, strict=False, asr=0, upd=-1, absent=True)
     # Security Center says which antivirus is switched on (bits 12-15 of its state), so PCs that use another one are not told they are unprotected.
     SCRIPT = ("$av=@(Get-CimInstance -Namespace root/SecurityCenter2 AntiVirusProduct -ErrorAction SilentlyContinue | ?{(($_.productState -shr 12) -band 15) -eq 1 -and $_.displayName -notmatch 'Defender'} | %{$_.displayName}) -join ', ';"
               "$ErrorActionPreference='SilentlyContinue'; $h=Get-HotFix|?{$_.InstalledOn}|sort InstalledOn -Descending|select -First 1; $s=Get-MpComputerStatus; $p=Get-MpPreference; @{other=\"$av\";rt=[bool]$s.RealTimeProtectionEnabled;bm=[bool]$s.BehaviorMonitorEnabled;tp=[bool]$s.IsTamperProtected;"
@@ -836,18 +841,18 @@ class DefenderGuard(Guard):
         self.ctx.intel.auth_key = self.ctx.settings["abusech_key"]
         code, out = powershell(self.SCRIPT)
         m = re.search(r"\{.*\}", out, re.S)
-        if code != 0 or not m:
-            raise RuntimeError("could not read Defender's state")
-        d = self.ctx.defender = json.loads(m.group(0))
         if self.ctx.settings["intel_updates"] and time.time() - self.ctx.intel.updated > 6 * 3600:
-            self.ctx.intel.update()
+            self.ctx.intel.update()             # Bastion's own lists: needed whatever Windows has
+        d = self.ctx.defender = json.loads(m.group(0)) if code == 0 and m else dict(self.ABSENT)
         self.basics(d)
+        if d.get("absent"):
+            return                              # not on this PC (or not readable): nothing to report, Bastion carries on
         if d.get("other") and not d["rt"]:      # Windows has handed the job to another antivirus: Defender's own state means nothing then
             return
         if not d["rt"]:
-            self.ctx.log.add(CRITICAL, self.label, "Defender real-time protection is OFF", "Turn it back on in Windows Security.", "rt")
+            self.ctx.log.add(LOW, self.label, "Windows' built-in antivirus is off", "Bastion keeps guarding on its own. Turning it back on in Windows Security adds a second engine.", "rt")
         if not d["tp"]:
-            self.ctx.log.add(HIGH, self.label, "Defender tamper protection is off", "", "tp")
+            self.ctx.log.add(LOW, self.label, "Windows' built-in antivirus: tamper protection is off", "Windows Security > Virus & threat protection settings.", "tp")
         if d["rt"]:
             full, quick = self.ages()
             d["full"], d["quick"] = full, quick
@@ -859,7 +864,7 @@ class DefenderGuard(Guard):
             if exe:
                 run([str(exe), "-SignatureUpdate"], 300)
         if (d["age"] or 0) >= 4:
-            self.ctx.log.add(HIGH, self.label, "Defender's virus definitions are old", f"{d['age']} days", "age")
+            self.ctx.log.add(LOW, self.label, "Windows' built-in antivirus has old definitions", f"{d['age']} days", "age")
 
 
     nagged = 0.0
@@ -1032,7 +1037,7 @@ class RootkitGuard(Guard):
                     self.driver(os.path.expandvars(dll), loaded=False, what="service library")
         ghosts = hidden_pids()
         for pid in ghosts & self.ghosts:        # seen twice, a minute apart: not just one that was closing
-            self.tell(CRITICAL, "A running process is hidden from Windows", f"process {pid}. Run a Microsoft Defender Offline scan from Windows Security.", str(pid))
+            self.tell(CRITICAL, "A running process is hidden from Windows", f"process {pid}. Run 'Rootkit check' on the Hardening page: it scans before Windows starts.", str(pid))
         self.ghosts = ghosts
         opts = str(dict(StartupGuard._values(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control")).get("SystemStartOptions", "")).upper()
         for flag in ("TESTSIGNING", "DISABLE_INTEGRITY_CHECKS", "DEBUG"):
@@ -1059,7 +1064,7 @@ class RootkitGuard(Guard):
         self.seen[path.lower()] = key
         state = "loaded now" if loaded else "installed"
         if sha in self.ctx.intel.hashes:
-            self.tell(CRITICAL, "Malicious driver found", f"{path}\n{state}. Run a Microsoft Defender Offline scan from Windows Security.", path)
+            self.tell(CRITICAL, "Malicious driver found", f"{path}\n{state}. Run 'Rootkit check' on the Hardening page: it scans before Windows starts.", path)
         elif sha in self.ctx.intel.vuln_drivers:
             self.tell(HIGH if loaded else MEDIUM, "Driver with known holes", f"{path}\n{state}. Rootkits use drivers like this one. It may belong to a hardware tool; update or remove that tool.", path)
         elif not ok:
@@ -1630,10 +1635,10 @@ class Context:
         elif r.verdict > E.CLEAN or deep and Path(path).suffix.lower() in E.RISKY:
             verdict, note = E.defender_scan(path)
             if verdict == "threat":
-                self.log.add(CRITICAL, source, "Defender found a threat and is handling it", f"{path}\n{note}", path)
+                self.log.add(CRITICAL, source, "Windows' built-in scanner also found a threat and is removing it", f"{path}\n{note}", path)
             elif r.verdict > E.CLEAN:
                 level = HIGH if r.verdict == E.DANGEROUS else MEDIUM
-                self.log.add(level, source, f"{E.VERDICTS[r.verdict]} file", f"{path}\n{why}\nDefender: {verdict}. Nothing was removed; you decide.", path)
+                self.log.add(level, source, f"{E.VERDICTS[r.verdict]} file", f"{path}\n{why}\nSecond opinion from Windows' built-in scanner: {verdict}. Nothing was removed; you decide.", path)
         return r
 
     def hold(self, proc):

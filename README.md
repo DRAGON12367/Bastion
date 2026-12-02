@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.svg" alt="Bastion: the second line of defence that sits beside your antivirus" width="100%">
+  <img src="docs/hero.svg" alt="Bastion: your PC's own defence grid" width="100%">
 </p>
 
 <p align="center">
@@ -21,9 +21,9 @@
 
 ## Antivirus asks one question. Bastion asks the next one.
 
-Your antivirus asks **"is this file known to be bad?"** It is very good at that. But new malware is, by definition, not known yet.
+Most antivirus asks **"is this file known to be bad?"** Bastion asks that too, with its own engine. But new malware is, by definition, not known yet.
 
-Bastion doesn't replace your antivirus. It runs next to it and watches for the things malware has to **do** to work, whether anyone has seen it before or not:
+So Bastion also watches for the things malware has to **do** to work, whether anyone has seen it before or not:
 
 > 🧊 **It froze before it could act.** A program launched from Downloads is paused the instant it starts and only released once it checks out.<br>
 > 📡 **It phoned home like a clock.** A hidden program contacting the same server every 60 seconds looks like a remote-control trojan, so Bastion flags it.<br>
@@ -44,33 +44,30 @@ When it acts, it **freezes rather than kills**: nothing is lost, and **you** dec
   </tr>
   <tr>
     <td width="50%"><img src="docs/screen-ai.png" alt="Local AI explaining an alert"><br><sub><b>AI, on your PC.</b> Optional local model explains alerts. It can raise an alarm, but it can never switch protection off.</sub></td>
-    <td width="50%"><img src="docs/screen-hardening.png" alt="Hardening page"><br><sub><b>Hardening.</b> Switches on the protections Windows ships turned off. One click on, one click to undo.</sub></td>
+    <td width="50%"><img src="docs/screen-hardening.png" alt="Hardening page"><br><sub><b>Hardening.</b> Optional: switches on Windows' own protections that ship turned off. One click on, one click to undo.</sub></td>
   </tr>
 </table>
 <p align="center"><sub>Screenshots use made-up demo data.</sub></p>
 
-## What you get with Bastion next to Defender
+## One program, every layer
 
-Microsoft Defender is a good antivirus, and Bastion keeps it in charge. Some of its strongest layers are **off by default on home PCs**, and some kinds of checking are outside what an antivirus shows you. That's the gap Bastion fills.
+Bastion is its own protection with its own engine. It doesn't need another antivirus, and it doesn't fight one if you have it.
 
-| | Defender out of the box | Defender **+ Bastion** |
-|---|:---:|:---:|
-| Attack-surface reduction rules (Office macros, script droppers, USB) | Off | ✅ One click, with undo |
-| Network protection (bad sites in every app) | Off | ✅ One click |
-| Controlled folder access (ransomware) | Off | ✅ Audit mode, so games and builds keep working |
-| Ransomware bait files + freeze the writer | — | ✅ |
-| New programs from Downloads frozen until checked | — | ✅ |
-| Malware memory scan of new unsigned programs | — | ✅ YARA in memory, 8 s after launch |
-| Remote-control trojan check-ins (beacons) and domain-generator hunting | — | ✅ |
-| Webcam / microphone use by unsigned programs | — | ✅ |
-| Cut a caught program off the internet within seconds | — | ✅ Optional firewall helper, add-only |
-| Phishing sites you open, in every browser | Edge (SmartScreen) | ✅ Edge, Chrome, Brave, Firefox… |
-| Plain-language reason for every alert | Threat name | ✅ Always |
-| Local AI second opinion | — | ✅ Optional, runs on your PC |
-| Rootkit check that runs before Windows loads | Manual | ✅ One button (Defender Offline) |
-| Reminds you about Windows updates and backups | — | ✅ |
+| Layer | What it catches |
+|---|---|
+| 🔎 **Known-malware engine** | Public malware hash lists, 5,000+ YARA signatures, archives opened in memory, documents with macros, scripts, shortcuts, disc images, hidden file streams |
+| 🧊 **Freeze on launch** | Programs started from Downloads or Temp are paused the instant they start and only released once checked |
+| 🧠 **Memory scan** | Packed malware that only shows itself once running: new unsigned programs are scanned in memory 8 s after launch |
+| 🪤 **Ransomware tripwires** | Hidden bait files and mass file changes; the program writing hardest is frozen |
+| 📡 **Command-and-control hunting** | Hidden programs calling home like a clock (beacons), random-domain hunting (DGA), miners, worm-like network sweeps |
+| 🎥 **Spy watch** | Unsigned programs using your webcam or microphone, hidden programs talking to the internet |
+| 🧩 **Rootkit and driver checks** | Processes hidden from Windows, drivers with known holes (LOLDrivers), fake Windows DLLs next to honest programs |
+| 🔥 **Firewall cut-off** | A caught program is blocked in and out within seconds (optional helper, add-only) |
+| 🎣 **Phishing guard** | Known phishing sites you open in Edge, Chrome, Brave or Firefox, and links you paste to check |
+| 🔒 **Self-protection** | Other programs can't end, freeze or inject into Bastion; changed settings are put back within 5 s |
+| ✨ **Local AI (optional)** | Explains alerts in plain words; it can raise an alarm, never switch protection off |
 
-<sub>— means Defender has no switch or screen for it. Its cloud and behaviour engines may still catch the same malware in other ways, which is why Bastion keeps it on.</sub>
+**Works with whatever you have.** Windows' built-in antivirus, another antivirus, or none: all of Bastion's guards run the same. If Windows' built-in protections are there, Bastion can also switch on their stronger layers (attack-surface rules, network protection, strict cloud blocking) and use them as a second opinion. That's optional, never required.
 
 <details>
 <summary><b>All 16 guards, and what each one watches</b></summary>
@@ -83,14 +80,14 @@ Microsoft Defender is a good antivirus, and Bastion keeps it in charge. Some of 
 | **Startup** | Run keys, scheduled tasks, services, start-up folders against a baseline | Every 45 s |
 | **Network** | Connections to known malware servers | Every 10 s |
 | **USB drives** | Autorun tricks and malware on plugged-in drives | Within 3 s of plugging in |
-| **Defender** | Defender on, up to date, not tampered with; schedules scans | Every 10 min |
+| **Built-in AV** | Windows' own antivirus as an optional extra layer: its state, its scans | Every 10 min |
 | **RAT** | Hidden programs talking out, odd ports, webcam and microphone use | Every 15 s |
 | **Rootkit** | Hidden processes, vulnerable drivers (LOLDrivers list) | Every minute |
 | **Firewall** | Firewall switched off, new allow rules, DNS hijacks, beacons, miners, worm-like sweeps | Every 3 s |
 | **DNS** | Which program looks up which site; known-bad domains; random-name (DGA) hunting | Every 5 s (with the firewall helper) |
 | **Self-protection** | Bastion's own settings and process: put back if anything else changes them | Every 5 s |
 | **AI** | Explains alerts with a local model (optional) | When there is an alert |
-| **Scanner** | Daily scan with its own engine; hands locked files to Defender | Daily, when idle |
+| **Scanner** | Daily scan with Bastion's own engine; locked files go to Windows' built-in scanner when it's there | Daily, when idle |
 | **Web** | Pages opened in your browsers against phishing lists | Every 30 s |
 | **Updates** | New Bastion versions, verified by checksum, cleans up old installers | Daily |
 
@@ -165,15 +162,15 @@ What the Android app checks depends on the Android version. Phones on Android 9 
 
 A security tool that claims to catch everything is lying. Here is exactly where Bastion stops:
 
-- **No kernel driver.** That needs a Microsoft-signed driver, so a deep enough rootkit can hide from Bastion. The **Defender Offline** button on the Hardening page restarts the PC and scans before Windows loads, where rootkits can't hide.
-- **It sees a new program a fraction of a second after it starts.** Programs from Downloads or Temp are frozen at that moment until checked; programs elsewhere are checked while they run. Strict mode makes Defender block new, rare programs *before* they start.
+- **No kernel driver.** That needs a Microsoft-signed driver and Microsoft's approval as an antivirus maker. So Bastion checks files as they land and programs as they start, where a driver-based antivirus can also block a file the instant it's opened, and a deep enough rootkit can hide from it. The **Rootkit check** button scans before Windows loads, where rootkits can't hide. Keeping Windows' built-in antivirus on adds open-time blocking for free.
+- **It sees a new program a fraction of a second after it starts.** Programs from Downloads or Temp are frozen at that moment until checked; programs elsewhere are checked while they run. Strict mode on the Hardening page (Windows' built-in antivirus) blocks new, rare programs *before* they start.
 - **Signed programs already on the PC** are checked by hash unless you choose the thorough scan. Signed programs downloaded from the internet get the full check.
 - **Signatures can be wrong.** A match is shown to you. Only exact known-malware hashes are quarantined automatically, and that can be undone.
 - **It isn't a Windows service.** Other programs running as you can't end, freeze or inject into it, and changed settings are put back within 5 seconds, but malware with administrator rights can still get past it.
-- **Some Windows files need administrator rights to read.** A full scan hands those to Defender, which runs as SYSTEM.
+- **Some Windows files need administrator rights to read.** A full scan passes those to Windows' built-in scanner, which runs as SYSTEM, when it's there.
 - **Android can't do what Windows can.** No app may read other apps' data or remove them, so the phone app shows and explains; it doesn't delete.
 
-Keep Windows updated, keep Defender (or another antivirus) on, and keep backups. Bastion reminds you about all three.
+Keep Windows updated and keep backups. Bastion reminds you about both.
 
 ## Checking the download
 

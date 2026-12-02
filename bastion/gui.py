@@ -311,7 +311,7 @@ class Window(QMainWindow):
         grid.setVerticalSpacing(6)
         self.cards, self.tiles = {}, {}
         for i, (n, what) in enumerate((("Files", "New downloads and files"), ("Programs", "What starts and how"), ("Ransomware", "Bait files and mass changes"),
-                                       ("Startup", "New auto-start entries"), ("Network", "Known bad servers"), ("USB drives", "Checked when plugged in"), ("Defender", "Windows' own engine"),
+                                       ("Startup", "New auto-start entries"), ("Network", "Known bad servers"), ("USB drives", "Checked when plugged in"), ("Built-in AV", "Windows' engine, an extra layer"),
                                        ("RAT", "Remote control and spying"), ("Rootkit", "Drivers and hidden programs"), ("Firewall", "Firewall and malware check-ins"), ("DNS", "Which program looks up which site"), ("Self-protection", "Settings and process guard"), ("AI", "Explains and learns"), ("Scanner", "Daily scan and signatures"), ("Web", "Phishing sites you open"), ("Updates", "Checks once a day"))):
             tile = QWidget()
             tile.setObjectName("tile")
@@ -477,7 +477,7 @@ class Window(QMainWindow):
         return w
 
     def page_harden(self):
-        w, v = self.page("Hardening", "Defender's advanced layers and Windows settings that close off drive-bys, RATs and rootkits. Windows will ask for administrator approval, and Undo puts back what you had.")
+        w, v = self.page("Hardening", "Windows' built-in protections and settings that close off drive-bys, RATs and rootkits. Windows will ask for administrator approval, and Undo puts back what you had.")
         self.htable = table(["State", "Layer", "Note"], 2)
         v.addWidget(self.htable, 1)
         h = QHBoxLayout()
@@ -561,22 +561,20 @@ class Window(QMainWindow):
 
     # ---------------------------------------------------------------- live state
     def summary(self):
-        """(colour, headline, detail): never green unless every guard and Defender are really working."""
+        """(colour, headline, detail): never green unless every one of Bastion's own guards is really working."""
         d, gs = self.ctx.defender, self.ctx.guards
-        if d and not d["rt"] and not d.get("other"):
-            return BAD, "Defender is off", "Turn real-time protection back on in Windows Security now."
         if self.ctx.held:
             return BAD, "A program is frozen", "Decide below whether to resume it or end it."
         down = [g.label for g in gs if not g.is_alive() or g.state.startswith("error")]
         if down:
             return WARN, "Partly protected", "Not working right now: " + ", ".join(down)
-        if not gs or d is None or any(g.state == "starting" for g in gs):
+        if not gs or any(g.state == "starting" for g in gs):
             return WARN, "Starting up", "Getting the guards running."
         n = self.ctx.log.count_since(86400, HIGH)
         if n:
             return WARN, "Protected, with alerts to look at", f"{n} high or critical alert(s) in the last 24 hours."
-        weak = [r[0] for r in harden.status(d) if not r[1]]
-        return GOOD, "Protected", "All guards running" + (f" beside {d['other']}." if d.get("other") else ".") + (f" {len(weak)} extra Defender layer(s) can be turned on under Hardening." if weak else "")
+        weak = [r[0] for r in harden.status(d) if not r[1]] if d else []
+        return GOOD, "Protected", "All guards running" + (f", with {d['other']} as an extra layer." if d and d.get("other") else ".") + (f" {len(weak)} extra Windows layer(s) can be turned on under Hardening." if weak else "")
 
     def refresh(self):
         colour, head, sub = self.summary()
@@ -801,7 +799,7 @@ class Window(QMainWindow):
             return
         elif name == "harden":
             self.h_text.setText("Done. The list updates in a moment." if out[0] else out[1])
-            g = next((g for g in self.ctx.guards if g.label == "Defender"), None)
+            g = next((g for g in self.ctx.guards if g.label == "Built-in AV"), None)
             if out[0] and g:
                 self.work("recheck", g.step)
         self.refresh()
@@ -888,7 +886,7 @@ class Window(QMainWindow):
             self.work("intel", self.ctx.intel.update)
 
     def strict_on(self):
-        if self.ask("Turn on strict mode?\n\nDefender will block programs that are new and rare worldwide until its cloud vouches for them, use its strictest cloud "
+        if self.ask("Turn on strict mode?\n\nWindows' built-in antivirus will block programs that are new and rare worldwide until its cloud vouches for them, use its strictest cloud "
                     "blocking, and hold suspicious files for up to 60 seconds while it checks. This stops most brand-new malware before it runs.\n\n"
                     "It can also block programs you build yourself, small tools and new game mods. If that happens, turn strict mode off here.\n\nWindows will ask for administrator approval."):
             self.h_text.setText("Waiting for Windows")
@@ -949,7 +947,7 @@ class Window(QMainWindow):
             self.work("harden", job)
 
     def harden_undo(self):
-        if self.ask("Put Defender's settings back as they were before?"):
+        if self.ask("Put Windows' protection settings back as they were before?"):
             self.work("harden", lambda: harden.run_elevated(harden.undo_script()))
 
     def welcome(self):
@@ -1015,7 +1013,7 @@ class Window(QMainWindow):
         self.tray.showMessage("Bastion", "Still protecting this PC. Right-click the shield to exit.", QIcon(shield(GOOD)), 4000)
 
     def exit_app(self):
-        if self.ask("Stop Bastion? Microsoft Defender keeps running, but Bastion's guards stop until you start it again."):
+        if self.ask("Stop Bastion? Its guards stop until you start it again."):
             self.ctx.settings["stopped_by_user"] = True
             self.quitting = True
             for pid in list(self.ctx.held):

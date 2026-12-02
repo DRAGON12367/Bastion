@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.2 (Windows)
+Bastion stands on its own.
+
+- **Independent of Windows' antivirus.** Bastion's status, guards and alerts no longer depend on Microsoft Defender. With Defender on, off, replaced by another antivirus, or unreadable, every guard runs the same and "Protected" means Bastion's own guards are working.
+- **Defender is now an optional extra layer** ("Built-in AV"): a second opinion, scheduled scans and stronger Windows settings on the Hardening page when it is there. Its state is reported calmly instead of as a critical alarm.
+- **No more hand-offs under load.** A burst of thousands of new files used to leave some to Defender; Bastion now queues up to 500,000 more and checks every one itself.
+
 ## v1.9.1 (Windows + Android)
 Old versions no longer take up space.
 

@@ -53,7 +53,7 @@ class Scanner:
         self.checkers, self.walkers = threads or max(3, min(12, cpu - 4)), max(2, min(6, cpu // 2))
         self.seen = self.checked = self.unchanged = self.denied = self.errors = self.bytes = 0
         self.found, self.now, self.walking, self.waiting = [], "", True, False
-        self.closed, self.handed, self.av_found = [], 0, []    # what Bastion could not open is handed to Defender, which runs as SYSTEM
+        self.closed, self.handed, self.av_found = [], 0, []    # locked places are passed to Windows' built-in scanner, which runs as SYSTEM, when it is there
         self.began = time.time()
         self.lock, self.big = threading.Lock(), threading.Semaphore(3)
         self.dirs, self.files = queue.LifoQueue(), queue.Queue(6000)
@@ -356,7 +356,7 @@ def full(ctx, cancel, thorough=False, remember=True, progress=None, polite=False
         s.handed += verdict != "unknown"
         if verdict == "threat":
             s.av_found.append(path)
-            ctx.log.add(CRITICAL, "Scan", "Defender found a threat where Bastion could not look", f"{path}\n{note}", path)
+            ctx.log.add(CRITICAL, "Scan", "Windows' built-in scanner found a threat in a locked place", f"{path}\n{note}", path)
     if not cancel.is_set():
         try:
             LAST.write_text(json.dumps({"at": time.time(), "seen": s.seen, "found": len(s.found), "seconds": s.seconds, "rules": s.engine.rules.count}), "utf8")
@@ -369,7 +369,7 @@ def summary(s):
     m, sec = divmod(int(s.seconds), 60)
     out = f"{'Stopped early' if s.cancel.is_set() else 'Finished'} in {m}:{sec:02d}. {s.seen:,} files seen, {s.checked:,} checked ({s.bytes / 1e9:.1f} GB), {s.unchanged:,} unchanged since last time. {len(s.found)} to look at."
     if s.errors or s.denied:
-        out += f" Could not open {s.errors:,} files and {s.denied:,} folders (usually Windows' own); Defender checked {s.handed} of them for it"
+        out += f" Could not open {s.errors:,} files and {s.denied:,} folders (usually Windows' own); Windows' built-in scanner checked {s.handed} of them"
         out += f" and found {len(s.av_found)} threats." if s.av_found else "."
     if not s.engine.rules.count:
         out += " Malware signatures were not available, so this was rules only."

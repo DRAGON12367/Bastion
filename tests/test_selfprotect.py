@@ -48,6 +48,17 @@ def test_old_update_installers_are_deleted(tmp_path):
     assert not old.exists() and fresh.exists() and other.exists()
 
 
+def test_works_without_windows_antivirus(tmp_path, monkeypatch):
+    from bastion import guards as G
+    from bastion.engine import Intel, Quarantine
+    ctx = G.Context(core.Settings(tmp_path / "s.json"), core.EventLog(tmp_path / "e.db"), Intel(), Quarantine())
+    ctx.settings["intel_updates"] = False
+    monkeypatch.setattr(G, "powershell", lambda *a: (1, "Get-MpComputerStatus : not found"))
+    g = G.DefenderGuard(ctx)
+    g.step()                                   # no crash, no error state
+    assert ctx.defender["absent"] and not ctx.log.latest(20, core.MEDIUM)
+
+
 def test_status_lists_updates_and_backup():
     names = [r[0] for r in harden.status({"rt": 1, "bm": 1, "tp": 1, "pua": 1, "np": 1, "cloud": 2, "asr": 0, "cfa": 0, "upd": 10})]
     assert "Windows up to date" in names and "Backup" in names
