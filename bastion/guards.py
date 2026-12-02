@@ -21,7 +21,7 @@ from watchdog.observers import Observer
 
 import requests
 
-from . import ai, engine as E, scanner, telemetry, updater, web
+from . import ai, engine as E, harden, scanner, telemetry, updater, web
 from .core import CRITICAL, DATA, HIGH, INFO, LOW, MEDIUM, folders, memory_short, playing, powershell, run
 
 WINDIR = os.environ.get("SystemRoot", r"C:\Windows").lower()
@@ -708,6 +708,12 @@ class NetworkGuard(Guard):
             if why:
                 name = self._prog(c.pid)
                 self.ctx.log.add(HIGH, self.label, f"{name} is talking to a {why}", f"{c.raddr.ip}:{c.raddr.port}", f"{name} {c.raddr.ip}")
+                try:
+                    exe = psutil.Process(c.pid).exe() if c.pid else ""
+                except psutil.Error:
+                    exe = ""
+                if exe and user_writable(exe) and not (E.signed(exe) or E.cataloged(exe)):
+                    cut_off(self.ctx, self.label, exe, f"talking to a {why} ({c.raddr.ip})")
         if self.ports is not None:
             for name, port in listen - self.ports:
                 if port < 49152:
@@ -1044,16 +1050,63 @@ def parse_rule(text):
     return out
 
 
+def _median(xs):
+    s = sorted(xs)
+    n = len(s)
+    return (s[n // 2] + s[(n - 1) // 2]) / 2
+
+
 def beacon(times, need=6):
-    """The check-in interval in seconds if these connection times tick like a timer (as malware calling home does), else None."""
+    """The check-in interval in seconds if these connection times tick like a timer (as malware calling home does), else None.
+    Robust version: a missed or merged check-in (a gap of 2-4 beats) is folded back to one beat, and the spread is measured with the
+    median absolute deviation, so one odd gap no longer hides a timer and malware 'jitter' of up to about 25% is still seen."""
     if len(times) < need:
         return None
-    gaps = [b - a for a, b in zip(times, times[1:])][-(need - 1):]
-    mean = sum(gaps) / len(gaps)
-    if not 15 <= mean <= 900:
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    base = _median(gaps)
+    if not 15 <= base <= 900:
         return None
-    spread = (sum((x - mean) ** 2 for x in gaps) / len(gaps)) ** 0.5
-    return mean if spread / mean < 0.15 else None
+    folded, odd = [], 0
+    for g in gaps:
+        k = round(g / base)
+        if 2 <= k <= 4 and abs(g / k - base) / base < 0.2:
+            folded.append(g / k)
+            odd += 1
+        else:
+            folded.append(g)
+    if odd > len(gaps) // 4 or len(folded) - odd < need - 2:
+        return None
+    mid = _median(folded)
+    mad = _median([abs(x - mid) for x in folded])
+    worst = max(abs(x - mid) for x in folded) / mid
+    return mid if mad / mid < 0.1 and worst < 0.35 else None
+
+
+def sweep(events, now, window=60.0, need=15):
+    """How many different machines one program tried within the window, when that is a worm-like sweep, else None."""
+    ips = {ip for t, ip in events if now - t <= window}
+    return len(ips) if len(ips) >= need else None
+
+
+# Ports almost only remote-control trojans and coin miners use (games and normal apps do not). Checked for unsigned programs in user folders only.
+RAT_PORTS = {1337: "a hacker tool", 1604: "DarkComet", 2404: "Remcos", 4444: "Metasploit", 4782: "Quasar", 5552: "njRAT",
+             6606: "AsyncRAT", 7707: "AsyncRAT", 8808: "AsyncRAT", 31337: "a hacker tool"}
+MINER_PORTS = {3333, 14433, 14444, 45560, 45700}
+SPREAD_PORTS = {445: "file sharing (SMB)", 3389: "Remote Desktop", 22: "SSH", 23: "Telnet", 5985: "PowerShell remoting", 135: "Windows RPC"}
+
+
+def cut_off(ctx, label, exe, why):
+    """Have the firewall helper block this program, when the owner allows automatic responses and the helper is installed."""
+    if not (ctx.settings["auto_respond"] and harden.helper_ready()) or ctx.settings.allowed(exe):
+        return False
+    try:
+        if not harden.cut_off(exe):
+            return False
+    except OSError:
+        return False
+    ctx.log.add(HIGH, label, f"Cut {os.path.basename(exe)} off the network",
+                f"{exe}\nWhy: {why}\nThe firewall now blocks it in and out. If you trust it, release it on the Hardening page.", "cut-" + exe)
+    return True
 
 
 class FirewallGuard(Guard):
@@ -1068,7 +1121,7 @@ class FirewallGuard(Guard):
         except (OSError, ValueError):
             self.base = {}
         self.told, self.sign, self.exes = set(), {}, {}
-        self.conns, self.seen = {}, set()
+        self.conns, self.seen, self.spread = {}, set(), {}
         self.slow = 0.0
         self.me = os.getpid()
 
@@ -1165,30 +1218,71 @@ class FirewallGuard(Guard):
         self.base["dns"] = servers
         self._save()
 
+    def _exe(self, pid):
+        """The program's path if it is unsigned, in a user folder and not trusted (the only ones watched here), else ''."""
+        exe = self.exes.get(pid)
+        if exe is None:
+            try:
+                exe = psutil.Process(pid).exe() or ""
+            except psutil.Error:
+                exe = ""
+            self.exes[pid] = exe = exe if exe and user_writable(exe) and not self.ctx.settings.allowed(exe) and not self.signed(exe) else ""
+        return exe
+
+    def _hidden(self, exe, shown):
+        return not ({p for p, e in self.exes.items() if e == exe} & shown)
+
     def check_ins(self):
         now = time.time()
         live = set()
+        shown = None
         for c in psutil.net_connections("inet"):
-            if not (c.raddr and c.pid and c.pid != self.me and public_ip(c.raddr.ip)):
+            if not (c.pid and c.pid != self.me):
                 continue
-            key = (c.pid, c.laddr.port, c.raddr.ip)
+            if not c.raddr:
+                if c.status == psutil.CONN_LISTEN and c.laddr.ip not in ("127.0.0.1", "::1") and c.laddr.port < 49152:
+                    exe = self._exe(c.pid)
+                    if exe and self.once(("listen", exe, c.laddr.port)):
+                        shown = self.windows() if shown is None else shown
+                        if self._hidden(exe, shown):
+                            self.ctx.log.add(MEDIUM, self.label, f"A hidden unknown program waits for connections on port {c.laddr.port}",
+                                             f"{exe}\nAn unsigned program with no window that lets the network in is how backdoors wait for an attacker. If you know it, trust it.", exe)
+                            self.ctx.examine(exe, self.label, deep=True)
+                continue
+            ip, port = c.raddr.ip, c.raddr.port
+            pub = public_ip(ip)
+            if not pub and (port not in SPREAD_PORTS or ip.startswith(("127.", "::1"))):
+                continue
+            key = (c.pid, c.laddr.port, ip)
             live.add(key)
             if key in self.seen:
                 continue
             self.seen.add(key)
-            exe = self.exes.get(c.pid)
-            if exe is None:
-                try:
-                    exe = psutil.Process(c.pid).exe() or ""
-                except psutil.Error:
-                    exe = ""
-                self.exes[c.pid] = exe = exe if exe and user_writable(exe) and not self.ctx.settings.allowed(exe) and not self.signed(exe) else ""
-            if exe:
-                self.conns.setdefault((exe, c.raddr.ip), deque(maxlen=12)).append(now)
+            exe = self._exe(c.pid)
+            if not exe:
+                continue
+            if pub:
+                self.conns.setdefault((exe, ip), deque(maxlen=12)).append(now)
+            if port in RAT_PORTS or port in MINER_PORTS:
+                what = f"the usual port of {RAT_PORTS[port]}" if port in RAT_PORTS else "a coin-mining pool port"
+                if self.once(("port", exe, port)):
+                    self.ctx.log.add(HIGH, self.label, f"{os.path.basename(exe)} connects out on {what} ({port})",
+                                     f"{exe}\nServer: {ip}:{port}\nUnsigned programs in user folders using this port are almost always remote-control malware or hidden miners.", exe)
+                    self.ctx.examine(exe, self.label, deep=True)
+                    cut_off(self.ctx, self.label, exe, f"connected to {ip}:{port} ({what})")
+            if port in SPREAD_PORTS:
+                self.spread.setdefault(exe, deque(maxlen=128)).append((now, ip))
+                n = sweep(self.spread[exe], now)
+                if n and self.once(("sweep", exe)):
+                    self.ctx.log.add(CRITICAL, self.label, f"{os.path.basename(exe)} is trying {SPREAD_PORTS[port]} on {n} machines",
+                                     f"{exe}\nKnocking on many computers in a minute is how worms and ransomware spread through a network.", exe)
+                    self.ctx.examine(exe, self.label, deep=True)
+                    cut_off(self.ctx, self.label, exe, f"tried {SPREAD_PORTS[port]} on {n} machines in a minute")
         self.seen &= live
         if len(self.exes) > 2000:
             self.exes.clear()
-        shown = None
+        for exe in [e for e, q in self.spread.items() if now - q[-1][0] > 600]:
+            del self.spread[exe]
         for (exe, ip), times in list(self.conns.items()):
             if now - times[-1] > 1800:
                 del self.conns[(exe, ip)]
@@ -1196,11 +1290,12 @@ class FirewallGuard(Guard):
             every = beacon(list(times))
             if every and self.once(("beacon", exe, ip)):
                 shown = self.windows() if shown is None else shown
-                pids = {p for p, e in self.exes.items() if e == exe}
-                hidden = not (pids & shown)
+                hidden = self._hidden(exe, shown)
                 self.ctx.log.add(HIGH if hidden else MEDIUM, self.label, f"{os.path.basename(exe)} checks in with a server every {every:.0f} seconds",
                                  f"{exe}\nServer: {ip}\nAn unsigned {'hidden ' if hidden else ''}program calling the same server on a steady timer is how remote-control malware waits for orders. If you know this program, trust it.", exe)
                 self.ctx.examine(exe, self.label, deep=True)
+                if hidden:
+                    cut_off(self.ctx, self.label, exe, f"hidden, unsigned and checking in with {ip} every {every:.0f} seconds")
 
     def step(self):
         if time.time() - self.slow >= 30:
@@ -1209,6 +1304,7 @@ class FirewallGuard(Guard):
         self.check_ins()
 
     signed = RatGuard.signed
+    once = RatGuard.once
     windows = staticmethod(RatGuard.windows)
 
 

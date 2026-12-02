@@ -15,6 +15,7 @@ import uuid
 import zipfile
 import zlib
 from ctypes import wintypes
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -65,10 +66,27 @@ class Result:
 
 
 def entropy(data):
+    """Shannon entropy in bits per byte. One counting pass (the old way rescanned the data once per distinct byte: up to 256 passes)."""
     if not data:
         return 0.0
     n = len(data)
-    return -sum(c / n * math.log2(c / n) for c in (data.count(bytes([b])) for b in set(data)) if c)
+    return -sum(c / n * math.log2(c / n) for c in Counter(data).values())
+
+
+# Self-extracting installers and app bundles legitimately carry a big packed blob after the program.
+CARRIERS = (b"Nullsoft", b"Inno Setup", b"MEI\x0c\x0b\x0a\x0b\x0e", b"7z\xbc\xaf\x27\x1c", b"WinRAR", b"InstallShield", b"GDPC", b"Rar!\x1a\x07", b"PK\x05\x06")
+
+
+def overlay(pe, data):
+    """(offset, size) of data stuck on after the program's last section, leaving out a signature block; (0, 0) when none."""
+    end = max((s.PointerToRawData + s.SizeOfRawData for s in pe.sections), default=0)
+    if not end or len(data) <= end:
+        return 0, 0
+    size = len(data) - end
+    cert = pe.OPTIONAL_HEADER.DATA_DIRECTORY[4] if len(pe.OPTIONAL_HEADER.DATA_DIRECTORY) > 4 else None
+    if cert and cert.VirtualAddress >= end and cert.Size:
+        size = min(size, cert.VirtualAddress - end)
+    return end, max(0, size)
 
 
 def sha256_file(path):
@@ -331,6 +349,13 @@ def _inspect_pe(data, res, unsigned=False, ext=".exe"):
     if any(s.Characteristics & 0xA0000000 == 0xA0000000 and s.SizeOfRawData for s in pe.sections):
         res.add(15, "code that rewrites itself")
     if unsigned:
+        if any(s.Characteristics & 0x20000000 and not s.SizeOfRawData and s.Misc_VirtualSize > 65536 for s in pe.sections):
+            res.add(15, "empty code space it fills in while running (unpacks itself)")
+        at, size = overlay(pe, data)
+        if size > 65536 and size > len(data) * 0.3 and not any(m in data for m in CARRIERS):
+            mid = data[at + size // 2: at + size // 2 + 262144]
+            if entropy(mid[::3]) > 7.5:
+                res.add(20, "a large encrypted payload stuck on after the program")
         try:
             detect.program(pe, data, res, bool(pe.FILE_HEADER.Characteristics & 0x2000) or ext == ".sys")
         except (AttributeError, *detect.SOFT):

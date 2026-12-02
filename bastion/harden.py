@@ -7,6 +7,7 @@ import os
 import re
 import time
 import winreg
+from pathlib import Path
 
 from .core import DATA, quoted
 
@@ -229,6 +230,149 @@ def run_elevated(script, timeout=180):
     return False, "No answer from Windows; check the Windows Security app."
 
 
+# --- Firewall cut-off helper -------------------------------------------------------------------------------------------------
+# Bastion runs as you, and only an administrator can add firewall rules. One approval installs a small SYSTEM task that does exactly one
+# thing: it adds block rules for .exe files in your own folders that Bastion asks it to cut off. It never removes a rule (so malware
+# running as you cannot use it to free itself); releasing a program asks Windows for approval again.
+HELPER_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Bastion Firewall Helper"
+HELPER = HELPER_DIR / "fwhelper.ps1"
+BLOCKED = HELPER_DIR / "blocked.json"
+WANTED = DATA / "cutoff_wanted.json"
+TASK = "Bastion firewall helper"
+CUT = "Bastion cut-off"
+CUT_ROOTS = (str(Path.home()).rstrip("\\") + "\\", "C:\\Users\\Public\\")
+MAX_CUT = 200
+
+
+def cuttable(path):
+    """Only an existing .exe in your own folders, in a plain local path, can be cut off. The helper checks the same again as SYSTEM."""
+    p = str(path or "")
+    low = p.lower()
+    return (0 < len(p) <= 400 and low.endswith(".exe") and not re.search(r'[*?"<>|]', p) and "\\..\\" not in p and not p.startswith("\\\\")
+            and low.startswith(tuple(r.lower() for r in CUT_ROOTS)) and os.path.isfile(p))
+
+
+def helper_ready():
+    return HELPER.exists()
+
+
+def _read_list(file):
+    try:
+        out = json.loads(Path(file).read_text("utf-8-sig") or "[]")
+    except (OSError, ValueError):
+        return []
+    out = out if isinstance(out, list) else [out]
+    return [str(x) for x in out if isinstance(x, str)]
+
+
+def cut_list():
+    """Programs the helper has actually blocked."""
+    return _read_list(BLOCKED)
+
+
+def wanted():
+    return _read_list(WANTED)
+
+
+def _write_wanted(items):
+    tmp = WANTED.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items[-MAX_CUT:]), "utf8")
+    os.replace(tmp, WANTED)
+
+
+def cut_off(path):
+    """Ask the helper to block this program's network traffic both ways. True when newly asked."""
+    p = os.path.normpath(str(path))
+    have = wanted()
+    if not cuttable(p) or p.lower() in {x.lower() for x in have}:
+        return False
+    _write_wanted(have + [p])
+    return True
+
+
+def forget(path):
+    _write_wanted([x for x in wanted() if x.lower() != str(path).lower()])
+
+
+def helper_script():
+    """The SYSTEM side. Reads the wish list (never trusts it: same checks as cuttable), adds rules, publishes what is blocked."""
+    roots = ",".join(quoted(r) for r in CUT_ROOTS)
+    return f"""$want = {quoted(WANTED)}
+$out = {quoted(BLOCKED)}
+$roots = @({roots})
+$group = '{CUT}'
+function Test-Cuttable($p) {{
+  if (-not ($p -is [string]) -or $p.Length -gt 400 -or $p -notmatch '(?i)\\.exe$' -or $p -match '[\\*\\?"<>|]' -or $p.Contains('\\..\\') -or $p.StartsWith('\\\\')) {{ return $false }}
+  $inside = $false
+  foreach ($r in $roots) {{ if ($p.ToLower().StartsWith($r.ToLower())) {{ $inside = $true }} }}
+  return ($inside -and (Test-Path -LiteralPath $p -PathType Leaf))
+}}
+function Save-Blocked {{
+  $have = @(Get-NetFirewallRule -Group $group -Direction Outbound -ErrorAction SilentlyContinue | Get-NetFirewallApplicationFilter | ForEach-Object {{ $_.Program }})
+  ConvertTo-Json -InputObject $have -Compress | Set-Content -Encoding utf8 -LiteralPath $out
+  return $have
+}}
+$last = $null; $tick = 0
+$have = @(Save-Blocked)
+while ($true) {{
+  try {{
+    $f = Get-Item -LiteralPath $want -ErrorAction SilentlyContinue
+    $stamp = if ($f) {{ "$($f.LastWriteTimeUtc.Ticks)/$($f.Length)" }} else {{ '' }}
+    if ($stamp -ne $last -or $tick -ge 20) {{
+      $last = $stamp; $tick = 0
+      $have = @(Save-Blocked)
+      $list = @()
+      if ($f -and $f.Length -lt 262144) {{ $raw = Get-Content -Raw -LiteralPath $want | ConvertFrom-Json; foreach ($x in $raw) {{ $list += $x }} }}
+      $added = 0
+      foreach ($p in $list) {{
+        if ($added -ge 20 -or $have.Count -ge {MAX_CUT}) {{ break }}
+        if ((Test-Cuttable $p) -and -not ($have -contains $p)) {{
+          $n = $group + ': ' + [IO.Path]::GetFileName($p)
+          foreach ($d in 'Outbound','Inbound') {{ New-NetFirewallRule -DisplayName $n -Group $group -Direction $d -Action Block -Program $p -Profile Any -Description $p | Out-Null }}
+          $have += $p; $added++
+        }}
+      }}
+      if ($added) {{ $have = @(Save-Blocked) }}
+    }}
+  }} catch {{ }}
+  $tick++
+  Start-Sleep -Seconds 3
+}}
+"""
+
+
+def helper_install_script():
+    body = base64.b64encode(helper_script().encode("utf8")).decode()
+    shell = r"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    return _steps([
+        f"New-Item -ItemType Directory -Force -Path {quoted(HELPER_DIR)} | Out-Null",
+        f"[IO.File]::WriteAllBytes({quoted(HELPER)}, [Convert]::FromBase64String('{body}'))",
+        f"Stop-ScheduledTask -TaskName '{TASK}' -ErrorAction SilentlyContinue",
+        f'$a = New-ScheduledTaskAction -Execute "{shell}" -Argument (\'-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "\' + {quoted(HELPER)} + \'"\'); '
+        "$t = @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))); "
+        "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero); "
+        "$u = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest; "
+        f"Register-ScheduledTask -TaskName '{TASK}' -Action $a -Trigger $t -Settings $s -Principal $u -Force | Out-Null",
+        f"Start-ScheduledTask -TaskName '{TASK}'",
+    ])
+
+
+def helper_remove_script():
+    return _steps([
+        f"Stop-ScheduledTask -TaskName '{TASK}' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '{TASK}' -Confirm:$false -ErrorAction SilentlyContinue",
+        f"Remove-NetFirewallRule -Group '{CUT}' -ErrorAction SilentlyContinue",
+        f"if (Test-Path {quoted(HELPER_DIR)}) {{ Remove-Item -LiteralPath {quoted(HELPER_DIR)} -Recurse -Force }}",
+    ])
+
+
+def release_script(path):
+    """Removes the block rules for one program (needs approval: the helper itself can only add)."""
+    return _steps([
+        f"$p = {quoted(path)}; Get-NetFirewallRule -Group '{CUT}' -ErrorAction SilentlyContinue | Where-Object {{ ($_ | Get-NetFirewallApplicationFilter).Program -eq $p }} | Remove-NetFirewallRule",
+        f"if (Test-Path {quoted(HELPER_DIR)}) {{ ConvertTo-Json -InputObject @(Get-NetFirewallRule -Group '{CUT}' -Direction Outbound -ErrorAction SilentlyContinue | Get-NetFirewallApplicationFilter | ForEach-Object {{ $_.Program }}) -Compress | Set-Content -Encoding utf8 -LiteralPath {quoted(BLOCKED)} }}",
+    ])
+
+
 def status(d):
     """(name, on?, note) rows from DefenderGuard's last reading."""
     if not d:
@@ -244,6 +388,7 @@ def status(d):
         ("Protected folders", d["cfa"] in (1, 2), {0: "Off", 1: "Blocking", 2: "Logging only, so your games and builds keep working"}.get(d["cfa"], "Custom")),
         *[(layer, all(reg_read(k, n) == v for l, k, n, v in REG if l == layer), note) for layer, note in REG_NOTES.items()],
         ("Windows tools cut off from the web", firewall_on(), ", ".join(NO_NET)),
+        ("Firewall cut-off helper", helper_ready(), f"Cuts caught programs off the network in seconds. {len(cut_list())} cut off now. Use the buttons below"),
         ("Strict mode", bool(d.get("strict")), "Blocks programs that are new and rare worldwide. Optional: it can block your own builds"),
         ("Dangerous-site blocking (Quad9)", quad9_on(), "Blocks known malware and phishing sites in every browser and app. Use the button below"),
         ("Secure Boot", reg_read(r"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1, "Stops rootkits that load before Windows"),

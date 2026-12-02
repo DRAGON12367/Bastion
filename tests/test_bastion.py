@@ -1253,3 +1253,84 @@ def test_firewall_guard_alerts_on_new_hole_and_dns(ctx, monkeypatch, tmp_path):
     assert any("firewall opening" in t for t in titles)
     assert any("DNS servers were changed" in t for t in titles)
     assert any("Firewall is off for public" in t for t in titles)
+
+
+def test_beacon_sees_jitter_and_a_missed_check_in():
+    import random
+    rnd = random.Random(7)
+    t, times = 1000.0, []
+    for i in range(10):
+        times.append(t)
+        t += 120 * (1 - 0.25 * rnd.random()) * (2 if i == 4 else 1)   # 25% jitter, one check-in missed
+    assert 85 < G.beacon(times) < 125
+    assert G.beacon([1000, 1030, 1200, 1210, 1600, 1700, 1720, 2400, 2405]) is None
+
+
+def test_sweep_counts_distinct_machines_in_a_minute():
+    ev = [(100 + i, f"192.168.0.{i}") for i in range(20)]
+    assert G.sweep(ev, 125) == 20
+    assert G.sweep(ev[:5] * 4, 125) is None
+    assert G.sweep(ev, 500) is None
+
+
+def test_cut_off_only_queues_user_exes(monkeypatch, tmp_path):
+    monkeypatch.setattr(harden, "WANTED", tmp_path / "wanted.json")
+    home = tmp_path / "home"
+    (home / "x").mkdir(parents=True)
+    exe = home / "x" / "evil.exe"
+    exe.write_bytes(b"MZ")
+    monkeypatch.setattr(harden, "CUT_ROOTS", (str(home) + "\\",))
+    assert harden.cut_off(str(exe)) and not harden.cut_off(str(exe))
+    assert harden.wanted() == [str(exe)]
+    assert not harden.cut_off(str(home / "x" / "missing.exe"))
+    assert not harden.cut_off(r"C:\Windows\System32\notepad.exe")
+    assert not harden.cuttable(str(home) + r"\x\..\x\evil.exe")
+    harden.forget(str(exe).upper())
+    assert harden.wanted() == []
+
+
+def test_helper_scripts_parse_in_powershell():
+    import subprocess
+    for body in (harden.helper_script(), harden.helper_install_script(), harden.helper_remove_script(), harden.release_script(r"C:\Users\O'Neil\a.exe")):
+        code = ("$e=$null; [void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(), [ref]$null, [ref]$e); "
+                "if ($e) { $e | % { $_.Message }; exit 1 }")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", code], input=body, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stdout + r.stderr
+    assert "Remove-NetFirewallRule" not in harden.helper_script()      # the SYSTEM side can only add blocks
+
+
+def test_firewall_guard_cuts_off_rat_port(ctx, monkeypatch, tmp_path):
+    from types import SimpleNamespace as N
+    monkeypatch.setattr(G, "DATA", tmp_path)
+    fw = G.FirewallGuard(ctx)
+    fw.setup()
+    evil = str(Path.home() / "AppData" / "Roaming" / "svc" / "svc.exe")
+    conn = N(pid=4242, status="ESTABLISHED", laddr=N(ip="10.0.0.2", port=50000), raddr=N(ip="203.0.113.5", port=5552))
+    monkeypatch.setattr(G.psutil, "net_connections", lambda kind: [conn])
+    monkeypatch.setattr(fw, "_exe", lambda pid: evil)
+    monkeypatch.setattr(G, "public_ip", lambda ip: True)
+    monkeypatch.setattr(ctx, "examine", lambda *a, **k: None, raising=False)
+    cut = []
+    monkeypatch.setattr(G.harden, "helper_ready", lambda: True)
+    monkeypatch.setattr(G.harden, "cut_off", lambda exe: cut.append(exe) or True)
+    fw.check_ins()
+    titles = [r[4] for r in ctx.log.latest(50, G.LOW)]
+    assert any("njRAT" in t for t in titles) and any("Cut svc.exe" in t for t in titles)
+    assert cut == [evil]
+
+
+def test_entropy_is_fast_and_right():
+    assert E.entropy(b"") == 0.0 and E.entropy(b"aaaa") == 0.0
+    assert abs(E.entropy(bytes(range(256)) * 4) - 8.0) < 1e-9
+    t = time.time()
+    E.entropy(os.urandom(8_000_000))
+    assert time.time() - t < 2
+
+
+def test_overlay_skips_the_signature_block():
+    from types import SimpleNamespace as N
+    pe = N(sections=[N(PointerToRawData=0x400, SizeOfRawData=0x1000)], OPTIONAL_HEADER=N(DATA_DIRECTORY=[N(VirtualAddress=0, Size=0)] * 5))
+    assert E.overlay(pe, b"\0" * 0x1400) == (0, 0)
+    assert E.overlay(pe, b"\0" * 0x3400) == (0x1400, 0x2000)
+    pe.OPTIONAL_HEADER.DATA_DIRECTORY = [N(VirtualAddress=0, Size=0)] * 4 + [N(VirtualAddress=0x2400, Size=0x1000)]
+    assert E.overlay(pe, b"\0" * 0x3400) == (0x1400, 0x1000)

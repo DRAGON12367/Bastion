@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.7.0 (Windows)
+Active firewall response, sharper detection and a sleeker look.
+
+- **Firewall cut-off helper (optional, Hardening page).** You approve it once, then programs Bastion catches are blocked by the firewall in both directions within seconds, even while you are away. It only cuts off unsigned programs in your own folders, and only when automatic responses are on. The helper can only add blocks, so malware cannot use it to free itself; releasing a program asks Windows for approval.
+- **What gets cut off:** hidden unsigned programs checking in with a server on a timer, programs using remote-control-trojan ports (njRAT, AsyncRAT, Remcos, Quasar, DarkComet, Metasploit) or coin-mining pool ports, worm-like sweeps of file sharing, Remote Desktop or SSH across 15+ machines in a minute, and unsigned programs talking to known malware servers.
+- **Smarter check-in detection.** Survives missed check-ins and up to about 25% random delay (malware "jitter"), using a median-based measure instead of an average that one odd gap could spoil.
+- **Backdoor alert.** A hidden unsigned program waiting for connections from the network is reported.
+- **Program analysis.** Flags large encrypted payloads stuck on after an unsigned program (installers excluded) and empty code space filled in at run time. Entropy measuring is now a single pass: much faster on big files.
+- **Fix:** the check-in alert in v1.6.0 could stop the Firewall guard the first time it fired.
+- **Sleeker interface:** rounded glass cards, pill navigation, flat buttons with a bright main action, cleaner tables, inputs, menus and tooltips.
+
 ## v1.6.0 (Windows + Android)
 Stronger defenses, and the full HUD on Android.
 

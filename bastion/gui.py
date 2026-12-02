@@ -21,42 +21,55 @@ from .core import HIGH, LEVELS, MEDIUM
 GOOD, WARN, BAD, DIM = "#3fd8ff", "#ffb547", "#ff4d5e", "#7f9bb0"
 COLOURS = [DIM, "#9ec3d6", WARN, "#ff8a3d", BAD]
 STYLE = """
-* { font-family: 'Segoe UI'; font-size: 13px; color: #d8f3ff; }
-QMainWindow, QMessageBox { background: qradialgradient(cx:0.5, cy:0.3, radius:1.1, stop:0 #0b1c2a, stop:1 #04080d); }
+* { font-family: 'Segoe UI Variable Text', 'Segoe UI'; font-size: 13px; color: #dcf4ff; }
+QMainWindow, QMessageBox { background: qradialgradient(cx:0.35, cy:0.0, radius:1.25, stop:0 #0d2233, stop:0.55 #060f18, stop:1 #03070b); }
 QStackedWidget, QStackedWidget > QWidget { background: transparent; }
-QListWidget { background: rgba(2, 8, 14, 0.55); border: none; border-right: 1px solid #12384c; padding: 14px 6px; outline: 0; font-family: 'Bahnschrift'; font-size: 13px; }
-QListWidget::item { padding: 11px 14px; border-radius: 4px; margin: 2px 4px; color: #7fb4cc; }
-QListWidget::item:selected { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(63,216,255,0.28), stop:1 rgba(63,216,255,0)); color: #e9fbff; border-left: 3px solid #3fd8ff; }
-QListWidget::item:hover { background: #0a1d29; }
-QFrame#card { background: rgba(10, 30, 44, 0.78); border: 1px solid #16506a; border-radius: 6px; }
-QLabel#h1 { font-family: 'Bahnschrift'; font-size: 22px; font-weight: 600; color: #e9fbff; }
-QLabel#brand { font-family: 'Bahnschrift'; font-size: 24px; font-weight: 700; color: #e9fbff; }
-QLabel#greet { font-family: 'Bahnschrift'; font-size: 13px; color: #3fd8ff; }
-QLabel#clock { font-family: 'Cascadia Mono', Consolas; font-size: 13px; color: #9fdcf0; qproperty-alignment: AlignRight; }
-QLabel#chip { font-family: 'Bahnschrift'; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 3px; background: rgba(4, 14, 22, 0.8); }
-QWidget#tile { background: rgba(10, 34, 50, 0.55); border: 1px solid #14465e; border-left: 2px solid #3fd8ff; }
-QWidget#tile:hover { background: rgba(20, 60, 84, 0.7); }
-QLabel#tilename { font-family: 'Bahnschrift'; font-size: 11px; font-weight: 600; color: #e9fbff; }
-QLabel#tilestate { font-family: 'Cascadia Mono', Consolas; font-size: 10px; } QLabel#dim { color: #7f9bb0; }
-QLabel#metric { font-family: 'Bahnschrift'; font-size: 26px; font-weight: 300; color: #3fd8ff; }
-QLabel#mlabel { font-family: 'Bahnschrift'; font-size: 10px; color: #5f8aa0; font-weight: 600; }
-QPushButton { font-family: 'Bahnschrift'; background: #0b2231; border: 1px solid #1c5a77; border-radius: 4px; padding: 8px 16px; color: #bfeeff; }
-QPushButton:hover { background: #10324a; border-color: #3fd8ff; } QPushButton:disabled { color: #3f5868; border-color: #173445; }
-QPushButton#main { background: #0d4a63; border-color: #3fd8ff; font-weight: 600; color: #e9fbff; } QPushButton#main:hover { background: #136182; }
-QTableWidget { background: rgba(4, 14, 22, 0.6); border: 1px solid #16506a; border-radius: 6px; gridline-color: #0f2a3a; }
-QTableWidget::item { padding: 5px; } QTableWidget::item:selected { background: #10324a; }
-QHeaderView::section { background: #08192a; border: none; border-bottom: 1px solid #16506a; padding: 7px; color: #5f8aa0; }
-QPlainTextEdit, QLineEdit { background: rgba(4, 12, 20, 0.9); border: 1px solid #16506a; border-radius: 6px; padding: 8px; }
-QPlainTextEdit#feed { font-family: 'Cascadia Mono', Consolas; font-size: 12px; border-color: #1c5a77; }
-QLineEdit:focus { border-color: #3fd8ff; }
-QComboBox { background: #0b2231; border: 1px solid #1c5a77; border-radius: 4px; padding: 6px 10px; }
-QComboBox QAbstractItemView { background: #08192a; }
-QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid #1c5a77; border-radius: 3px; background: #050a10; }
-QCheckBox::indicator:checked { background: #3fd8ff; border-color: #3fd8ff; }
-QProgressBar { background: #08192a; border: 1px solid #16506a; border-radius: 4px; height: 8px; text-align: center; color: transparent; }
-QProgressBar::chunk { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0d6f93, stop:1 #3fd8ff); border-radius: 3px; }
-QScrollBar:vertical { background: transparent; width: 8px; } QScrollBar::handle:vertical { background: #16506a; border-radius: 4px; min-height: 24px; }
-QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
+QToolTip { background: #0b1d2b; color: #e9fbff; border: 1px solid rgba(63,216,255,0.35); border-radius: 6px; padding: 6px 9px; }
+QListWidget { background: rgba(3, 10, 17, 0.62); border: none; border-right: 1px solid rgba(63,216,255,0.10); padding: 16px 10px; outline: 0; font-family: 'Bahnschrift'; font-size: 13px; }
+QListWidget::item { padding: 10px 14px; border-radius: 9px; margin: 3px 2px; color: #7ea9bf; }
+QListWidget::item:selected { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(63,216,255,0.22), stop:1 rgba(63,216,255,0.04)); color: #f2fdff; }
+QListWidget::item:hover:!selected { background: rgba(63,216,255,0.06); color: #cfefff; }
+QFrame#card { background: rgba(12, 30, 44, 0.62); border: 1px solid rgba(63,216,255,0.14); border-radius: 12px; }
+QLabel#h1 { font-family: 'Bahnschrift'; font-size: 23px; font-weight: 600; color: #f2fdff; letter-spacing: 0.5px; }
+QLabel#brand { font-family: 'Bahnschrift'; font-size: 24px; font-weight: 700; color: #f2fdff; letter-spacing: 3px; }
+QLabel#greet { font-family: 'Bahnschrift'; font-size: 12px; color: #3fd8ff; letter-spacing: 1px; }
+QLabel#clock { font-family: 'Cascadia Mono', Consolas; font-size: 13px; color: #8fcfe6; qproperty-alignment: AlignRight; }
+QLabel#chip { font-family: 'Bahnschrift'; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; padding: 6px 14px; border-radius: 13px; background: rgba(63,216,255,0.08); border: 1px solid rgba(63,216,255,0.22); }
+QWidget#tile { background: rgba(12, 34, 50, 0.50); border: 1px solid rgba(63,216,255,0.12); border-radius: 10px; }
+QWidget#tile:hover { background: rgba(22, 58, 82, 0.62); border-color: rgba(63,216,255,0.40); }
+QLabel#tilename { font-family: 'Bahnschrift'; font-size: 11px; font-weight: 600; color: #e9fbff; letter-spacing: 0.5px; }
+QLabel#tilestate { font-family: 'Cascadia Mono', Consolas; font-size: 10px; } QLabel#dim { color: #7895a8; }
+QLabel#metric { font-family: 'Bahnschrift'; font-size: 26px; font-weight: 300; color: #5fe0ff; }
+QLabel#mlabel { font-family: 'Bahnschrift'; font-size: 10px; color: #5c8297; font-weight: 600; letter-spacing: 1.5px; }
+QPushButton { font-family: 'Bahnschrift'; background: rgba(63,216,255,0.06); border: 1px solid rgba(63,216,255,0.22); border-radius: 9px; padding: 8px 18px; color: #c6efff; }
+QPushButton:hover { background: rgba(63,216,255,0.14); border-color: rgba(63,216,255,0.65); color: #f2fdff; }
+QPushButton:pressed { background: rgba(63,216,255,0.24); }
+QPushButton:disabled { color: #3c5666; border-color: rgba(63,216,255,0.08); background: transparent; }
+QPushButton#main { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2fc6f0, stop:1 #1a8fd0); border: none; font-weight: 600; color: #03121c; }
+QPushButton#main:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #5fe0ff, stop:1 #2aa6e6); }
+QPushButton#main:disabled { background: #123448; color: #4f7286; }
+QTableWidget { background: rgba(4, 13, 21, 0.55); alternate-background-color: rgba(63,216,255,0.025); border: 1px solid rgba(63,216,255,0.12); border-radius: 12px; selection-background-color: rgba(63,216,255,0.16); }
+QTableWidget::item { padding: 6px 8px; border: none; } QTableWidget::item:selected { background: rgba(63,216,255,0.16); color: #f2fdff; }
+QHeaderView { background: transparent; }
+QHeaderView::section { background: transparent; border: none; border-bottom: 1px solid rgba(63,216,255,0.14); padding: 9px 8px; color: #5c8297; font-family: 'Bahnschrift'; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
+QPlainTextEdit, QLineEdit { background: rgba(3, 11, 18, 0.85); border: 1px solid rgba(63,216,255,0.16); border-radius: 10px; padding: 9px; selection-background-color: #1a8fd0; }
+QPlainTextEdit#feed { font-family: 'Cascadia Mono', Consolas; font-size: 12px; color: #9fe6ff; }
+QLineEdit:focus, QPlainTextEdit:focus { border-color: rgba(63,216,255,0.7); }
+QComboBox { background: rgba(63,216,255,0.06); border: 1px solid rgba(63,216,255,0.22); border-radius: 9px; padding: 6px 12px; }
+QComboBox:hover { border-color: rgba(63,216,255,0.6); } QComboBox::drop-down { border: none; width: 20px; }
+QComboBox QAbstractItemView { background: #0a1a27; border: 1px solid rgba(63,216,255,0.25); selection-background-color: rgba(63,216,255,0.2); outline: 0; }
+QCheckBox { spacing: 9px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid rgba(63,216,255,0.35); border-radius: 5px; background: rgba(3, 10, 17, 0.9); }
+QCheckBox::indicator:hover { border-color: #3fd8ff; }
+QCheckBox::indicator:checked { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #5fe0ff, stop:1 #1a8fd0); border-color: #3fd8ff; }
+QProgressBar { background: rgba(63,216,255,0.07); border: none; border-radius: 4px; height: 8px; max-height: 8px; text-align: center; color: transparent; }
+QProgressBar::chunk { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1a8fd0, stop:1 #5fe0ff); border-radius: 4px; }
+QScrollBar:vertical { background: transparent; width: 8px; margin: 4px 1px; } QScrollBar::handle:vertical { background: rgba(63,216,255,0.22); border-radius: 3px; min-height: 28px; }
+QScrollBar::handle:vertical:hover { background: rgba(63,216,255,0.45); }
+QScrollBar:horizontal { background: transparent; height: 8px; margin: 1px 4px; } QScrollBar::handle:horizontal { background: rgba(63,216,255,0.22); border-radius: 3px; min-width: 28px; }
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { height: 0; width: 0; background: none; }
+QMenu { background: #0a1a27; border: 1px solid rgba(63,216,255,0.25); border-radius: 8px; padding: 5px; } QMenu::item { padding: 7px 20px; border-radius: 5px; }
+QMenu::item:selected { background: rgba(63,216,255,0.16); }
 """
 
 
@@ -105,6 +118,9 @@ def table(heads, stretch):
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
     t.setSelectionBehavior(QAbstractItemView.SelectRows)
     t.setShowGrid(False)
+    t.setAlternatingRowColors(True)
+    t.verticalHeader().setDefaultSectionSize(34)
+    t.horizontalHeader().setHighlightSections(False)
     for i in range(len(heads)):
         t.horizontalHeader().setSectionResizeMode(i, QHeaderView.Stretch if i == stretch else QHeaderView.ResizeToContents)
     return t
@@ -480,6 +496,17 @@ class Window(QMainWindow):
         h.addWidget(button("Turn strict mode off", self.strict_off))
         h.addStretch()
         v.addLayout(h)
+        h = QHBoxLayout()
+        self.cut_on = button("Install firewall cut-off helper", self.helper_on)
+        self.cut_off_btn = button("Remove helper and its blocks", self.helper_off)
+        self.cut_rel = button("Release selected program", self.cut_release)
+        for b in (self.cut_on, self.cut_off_btn, self.cut_rel):
+            h.addWidget(b)
+        h.addStretch()
+        v.addLayout(h)
+        self.cut_table = table(["Programs cut off from the network"], 0)
+        self.cut_table.setMaximumHeight(120)
+        v.addWidget(self.cut_table)
         self.h_text = label("", "dim")
         v.addWidget(self.h_text)
         return w
@@ -581,6 +608,12 @@ class Window(QMainWindow):
         st = harden.status(self.ctx.defender)
         fill(self.htable, [("On" if on else "Off", n, note) for n, on, note in st], [GOOD if on else WARN for _, on, _ in st])
         self.h_undo.setEnabled(harden.BACKUP.exists())
+        ready = harden.helper_ready()
+        self.cut_on.setText("Reinstall firewall cut-off helper" if ready else "Install firewall cut-off helper")
+        self.cut_off_btn.setEnabled(ready)
+        cut = sorted(set(harden.cut_list()) | set(harden.wanted()), key=str.lower)
+        fill(self.cut_table, [(p,) for p in cut], [BAD] * len(cut))
+        self.cut_rel.setEnabled(bool(cut))
         self.ai_refresh()
         i = self.ctx.intel
         when = time.strftime("%b %d %H:%M", time.localtime(i.updated)) if i.updated else "never"
@@ -858,6 +891,37 @@ class Window(QMainWindow):
     def dns_off(self):
         if self.ask("Put back the DNS settings this PC had before?"):
             self.work("harden", lambda: harden.run_elevated(harden.dns_restore_script()))
+
+    def helper_on(self):
+        if self.ask("Install the firewall cut-off helper?\n\nWindows asks once for administrator approval. After that, when Bastion catches an unsigned program in your folders "
+                    "acting like remote-control malware, a miner or a worm (or talking to a known malware server), the firewall blocks it in and out within seconds, "
+                    "even while you are away.\n\nThe helper can only add blocks, only for programs in your own folders. Releasing a program asks Windows again. "
+                    "Automatic responses must be on in Settings."):
+            self.h_text.setText("Waiting for Windows")
+            self.work("harden", lambda: harden.run_elevated(harden.helper_install_script()))
+
+    def helper_off(self):
+        if self.ask("Remove the firewall cut-off helper and release every program it blocked?"):
+            self.work("harden", lambda: (harden.WANTED.unlink(missing_ok=True), harden.run_elevated(harden.helper_remove_script()))[1])
+
+    def cut_release(self):
+        row = self.cut_table.currentRow()
+        item = self.cut_table.item(row, 0) if row >= 0 else None
+        if not item:
+            self.say("Pick a program in the list first.")
+            return
+        path = item.text()
+        if self.ask(f"Let this program use the network again and trust it from now on?\n\n{path}\n\nWindows will ask for administrator approval."):
+            def job():
+                before = harden.wanted()
+                harden.forget(path)
+                ok, msg = harden.run_elevated(harden.release_script(path))
+                if ok:
+                    self.ctx.settings.allow(path)
+                elif path in before:
+                    harden.cut_off(path)
+                return ok, msg
+            self.work("harden", job)
 
     def harden_undo(self):
         if self.ask("Put Defender's settings back as they were before?"):
