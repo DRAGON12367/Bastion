@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.1 (Windows + Android)
+Old versions no longer take up space.
+
+- **Windows:** downloaded update installers are deleted once the new version is running, including any left behind by earlier versions (about 30 MB each). Updates install over the old copy, so only one Bastion is ever kept.
+- **Android: Update now.** Bastion downloads the update itself into its own folder, opens Android's installer when it finishes, and deletes the file once the new version runs, so installers no longer pile up in Downloads. Android asks you once to allow Bastion to install apps; that permission is only used for Bastion's own update. Files that an older version downloaded through your browser are still in Downloads; delete those by hand.
+
 ## v1.9.0 (Windows)
 Closing the gaps listed under "What it does not do".
 

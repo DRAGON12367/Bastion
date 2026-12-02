@@ -1,7 +1,10 @@
 package io.github.dragon12367.bastion;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -80,10 +83,20 @@ public class MainActivity extends Activity {
         ui.post(telemetry);
         FirewallVpn.resume(this);
         ui.postDelayed(this::fillFirewall, 600);
+        IntentFilter f = new IntentFilter(android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloaded, f, Context.RECEIVER_EXPORTED); else registerReceiver(downloaded, f);
     }
+
+    /** The update finished downloading while Bastion is open: hand it straight to Android's installer. */
+    private final BroadcastReceiver downloaded = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            UpdateFile.install(c, i.getLongExtra(android.app.DownloadManager.EXTRA_DOWNLOAD_ID, 0));
+        }
+    };
 
     @Override
     protected void onPause() {
+        try { unregisterReceiver(downloaded); } catch (Exception ignored) { }
         ui.removeCallbacks(telemetry);
         super.onPause();
     }
@@ -98,6 +111,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("bastion", MODE_PRIVATE);
+        try { UpdateFile.cleanup(this, getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) { }
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
@@ -248,8 +262,13 @@ public class MainActivity extends Activity {
     private void showUpdate(String[] u) {
         LinearLayout c = card();
         c.addView(text("Bastion " + u[0] + " is available", 17, GOOD, true));
-        c.addView(text("Download it, then open it: Android installs it as an update to the Bastion you have. Android only accepts it if it really comes from the same developer.", 14, TEXT, false));
-        c.addView(button("Download update", true, v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(u[1])))));
+        c.addView(text("Bastion downloads it and opens Android's installer, which only accepts it if it really comes from the same developer. "
+                + "The download is deleted by itself once the new version is running.", 14, TEXT, false));
+        c.addView(button(UpdateFile.ready(this) ? "Install update" : "Update now", true, v -> {
+            if (UpdateFile.ready(this)) UpdateFile.install(this, prefs.getLong("updateDownload", 0));
+            else if (UpdateFile.start(this, u[1], u[0])) ((Button) v).setText("Downloading... the installer opens when it is done");
+            else open(new Intent(Intent.ACTION_VIEW, Uri.parse(u[1])));
+        }));
         c.addView(button("What's new", false, v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(u[2])))));
         ((LinearLayout) list.getParent()).addView(c, 1);
     }

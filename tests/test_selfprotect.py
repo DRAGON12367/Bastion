@@ -37,6 +37,17 @@ def test_protected_process_cannot_be_ended_by_another_process():
         p.kill() if p.poll() is None else None
 
 
+def test_old_update_installers_are_deleted(tmp_path):
+    from bastion import updater
+    old, fresh, other = tmp_path / "Bastion-Setup-1.8.0.exe", tmp_path / "Bastion-Setup-1.9.0.exe", tmp_path / "notes.txt"
+    for f in (old, fresh, other):
+        f.write_bytes(b"x" * 10)
+    import os
+    os.utime(old, (time.time() - 7200, time.time() - 7200))
+    assert updater.cleanup(tmp_path) == 10
+    assert not old.exists() and fresh.exists() and other.exists()
+
+
 def test_status_lists_updates_and_backup():
     names = [r[0] for r in harden.status({"rt": 1, "bm": 1, "tp": 1, "pua": 1, "np": 1, "cloud": 2, "asr": 0, "cfa": 0, "upd": 10})]
     assert "Windows up to date" in names and "Backup" in names

@@ -7,6 +7,8 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Only to download the public stalkerware list. Nothing about this phone is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- only to open the installer for Bastion's own update: Android asks you once to allow it -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- To see whether Private DNS (dangerous-site blocking) is on, and to download the big phishing list only on Wi-Fi. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- To tell you when a new app looks like spyware. -->

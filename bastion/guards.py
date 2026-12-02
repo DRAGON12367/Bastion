@@ -1536,6 +1536,7 @@ class UpdateGuard(Guard):
         return "on" if self.ctx.settings["check_updates"] else "switched off"
 
     def step(self):
+        updater.cleanup()               # downloaded installers of versions already installed only take up space
         if not self.ctx.settings["check_updates"] or (self.fresh and not self.upd.due()):
             return
         try:

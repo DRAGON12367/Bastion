@@ -74,6 +74,7 @@ public class GuardJob extends JobService {
         }
         p.edit().putStringSet("flagged", flagged).putStringSet("powerful", powerful).putLong("lastCheck", System.currentTimeMillis()).apply();
         new PhishLists(c).refresh(false);
+        try { UpdateFile.cleanup(c, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName); } catch (Exception ignored) { }
         String[] u = updateDue(c);
         if (u != null && !u[0].equals(p.getString("toldUpdate", ""))) {
             p.edit().putString("toldUpdate", u[0]).apply();

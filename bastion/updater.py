@@ -94,6 +94,24 @@ def download(u, folder, progress=None, session=None):
     return path
 
 
+def cleanup(folder=None, settle=600):
+    """Deletes downloaded installers once they have done their job (anything older than `settle` seconds: the one that just
+    installed this version may still be closing). Returns how many bytes were freed. Never raises."""
+    freed, now = 0, time.time()
+    try:
+        for f in os.scandir(folder or core.DATA / "updates"):
+            if f.is_file() and re.fullmatch(r"Bastion-Setup-[\d.]+\.exe(\.part)?", f.name) and now - f.stat().st_mtime > settle:
+                try:
+                    size = f.stat().st_size
+                    os.remove(f.path)
+                    freed += size
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return freed
+
+
 def install(path):
     """Runs the verified installer. Windows asks for administrator approval; the installer closes Bastion, updates it and starts it again."""
     if not core.FROZEN:
