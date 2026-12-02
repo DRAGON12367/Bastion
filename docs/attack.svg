@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="470" viewBox="0 0 1280 470">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#050b12"/><stop offset="1" stop-color="#0a1c27"/></linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3fd8ff"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient>
+  </defs>
+  <rect width="1280" height="470" rx="14" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1278" height="468" rx="14" fill="none" stroke="#3fd8ff" stroke-opacity="0.35"/>
+  <text x="40" y="52" font-family="Consolas, 'Courier New', monospace" font-size="14" letter-spacing="4" fill="#3fd8ff">INCIDENT REPLAY // DEMO</text>
+  <text x="40" y="88" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="28" font-weight="600" fill="#e9fbff">You run a "free game hack" from Downloads. It is a remote-control trojan.</text>
+
+  <path d="M80 170H1200" stroke="url(#line)" stroke-width="3"/>
+  <circle r="7" fill="#e9fbff" cy="170">
+    <animate attributeName="cx" values="80;1200" dur="7s" repeatCount="indefinite"/>
+  </circle>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <g transform="translate(80 0)">
+      <circle cy="170" r="11" fill="#050b12" stroke="#3fd8ff" stroke-width="3"/>
+      <text y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#3fd8ff">0.25 s</text>
+      <text x="-40" y="215" font-size="19" font-weight="600" fill="#e9fbff">Frozen on launch</text>
+      <text x="-40" y="242" font-size="15" fill="#8fb3c4">Started from Downloads,</text>
+      <text x="-40" y="262" font-size="15" fill="#8fb3c4">so it is paused before it</text>
+      <text x="-40" y="282" font-size="15" fill="#8fb3c4">can act, then checked.</text>
+    </g>
+    <g transform="translate(300 0)">
+      <circle cy="170" r="11" fill="#050b12" stroke="#3fd8ff" stroke-width="3"/>
+      <text y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#3fd8ff">~1 s</text>
+      <text x="-40" y="215" font-size="19" font-weight="600" fill="#e9fbff">Taken apart</text>
+      <text x="-40" y="242" font-size="15" fill="#8fb3c4">Hash lists, 5,000+ YARA</text>
+      <text x="-40" y="262" font-size="15" fill="#8fb3c4">signatures, packer and</text>
+      <text x="-40" y="282" font-size="15" fill="#8fb3c4">installer tricks, AMSI.</text>
+    </g>
+    <g transform="translate(520 0)">
+      <circle cy="170" r="11" fill="#050b12" stroke="#7fd0ff" stroke-width="3"/>
+      <text y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#7fd0ff">8 s</text>
+      <text x="-40" y="215" font-size="19" font-weight="600" fill="#e9fbff">Memory read</text>
+      <text x="-40" y="242" font-size="15" fill="#8fb3c4">Packed malware unpacks</text>
+      <text x="-40" y="262" font-size="15" fill="#8fb3c4">itself in memory. Bastion</text>
+      <text x="-40" y="282" font-size="15" fill="#8fb3c4">scans it there too.</text>
+    </g>
+    <g transform="translate(740 0)">
+      <circle cy="170" r="11" fill="#050b12" stroke="#c39bff" stroke-width="3"/>
+      <text y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#c39bff">minutes</text>
+      <text x="-40" y="215" font-size="19" font-weight="600" fill="#e9fbff">Check-ins spotted</text>
+      <text x="-40" y="242" font-size="15" fill="#8fb3c4">Calls home like a clock,</text>
+      <text x="-40" y="262" font-size="15" fill="#8fb3c4">or hunts random domains:</text>
+      <text x="-40" y="282" font-size="15" fill="#8fb3c4">beacon and DGA detection.</text>
+    </g>
+    <g transform="translate(960 0)">
+      <circle cy="170" r="11" fill="#050b12" stroke="#ff8a5c" stroke-width="3"/>
+      <text y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="15" fill="#ff8a5c">≤ 3 s later</text>
+      <text x="-40" y="215" font-size="19" font-weight="600" fill="#e9fbff">Cut off</text>
+      <text x="-40" y="242" font-size="15" fill="#8fb3c4">The firewall helper blocks</text>
+      <text x="-40" y="262" font-size="15" fill="#8fb3c4">it in and out (optional,</text>
+      <text x="-40" y="282" font-size="15" fill="#8fb3c4">one-time install).</text>
+    </g>
+    <g transform="translate(1200 0)">
+      <circle cy="170" r="11" fill="#ff4d6d"/>
+
+    </g>
+    <text x="40" y="350" font-size="19" font-weight="600" fill="#e9fbff">And if it was ransomware:</text>
+    <text x="40" y="378" font-size="16" fill="#8fb3c4">hidden bait files in your folders trip within seconds of being touched, and the program writing hardest is frozen, not killed, so you can decide.</text>
+    <text x="40" y="430" font-family="Consolas, monospace" font-size="13" fill="#5f8091">Demo of real features. Timings are typical, not guaranteed. No tool catches everything: keep Defender on and keep backups.</text>
+  </g>
+</svg>

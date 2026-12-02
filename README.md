@@ -1,13 +1,108 @@
-# Bastion
+<p align="center">
+  <img src="docs/hero.svg" alt="Bastion: the second line of defence that sits beside your antivirus" width="100%">
+</p>
 
-A free guard for Windows PCs and Android phones, tablets, Chromebooks and TVs. It works **beside** your antivirus and does not replace it.
+<p align="center">
+  <a href="https://github.com/DRAGON12367/Bastion/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DRAGON12367/Bastion?style=for-the-badge&color=0a6f8f&labelColor=06141c&label=release"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3fd8ff?style=for-the-badge&labelColor=06141c"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-3fd8ff?style=for-the-badge&labelColor=06141c">
+  <img alt="Android 6 and newer" src="https://img.shields.io/badge/Android-6%2B%20%C2%B7%20TV-7cf0c8?style=for-the-badge&labelColor=06141c">
+  <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-7cf0c8?style=for-the-badge&labelColor=06141c">
+</p>
 
 <p align="center">
   <a href="https://github.com/DRAGON12367/Bastion/releases/latest/download/Bastion-Setup.exe"><img alt="Download for Windows" src="docs/download-windows.svg" width="340"></a>
   &nbsp;
   <a href="https://github.com/DRAGON12367/Bastion/releases/latest/download/Bastion-Android.apk"><img alt="Download for Android" src="docs/download-android.svg" width="340"></a>
 </p>
-<p align="center"><b>Free</b> · MIT license · <a href="https://github.com/DRAGON12367/Bastion/releases/latest">Latest version and checksums</a></p>
+<p align="center"><b>Free forever</b> · no account · no ads · <a href="https://github.com/DRAGON12367/Bastion/releases/latest">checksums for every file</a></p>
+
+---
+
+## Antivirus asks one question. Bastion asks the next one.
+
+Your antivirus asks **"is this file known to be bad?"** It is very good at that. But new malware is, by definition, not known yet.
+
+Bastion doesn't replace your antivirus. It runs next to it and watches for the things malware has to **do** to work, whether anyone has seen it before or not:
+
+> 🧊 **It froze before it could act.** A program launched from Downloads is paused the instant it starts and only released once it checks out.<br>
+> 📡 **It phoned home like a clock.** A hidden program contacting the same server every 60 seconds looks like a remote-control trojan, so Bastion flags it.<br>
+> 🪤 **It touched the bait.** Ransomware has to encrypt files. Bastion hides decoy files in your folders and notices within seconds when one is changed.<br>
+> 🎥 **It turned on the camera.** An unsigned program using your webcam or microphone is flagged straight away.<br>
+> 🧩 **It hid in plain sight.** A program that isn't in the process list, a driver with known holes, a fake Windows DLL next to an honest program.
+
+When it acts, it **freezes rather than kills**: nothing is lost, and **you** decide whether to resume or end it.
+
+<p align="center"><img src="docs/attack.svg" alt="Timeline: a fake game hack is frozen on launch, taken apart, scanned in memory, caught checking in, and cut off from the network" width="100%"></p>
+
+## See it
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screen-protection.png" alt="Protection dashboard with a frozen program"><br><sub><b>Protection.</b> 16 guards, live telemetry, a threat radar and a frozen program waiting for your decision.</sub></td>
+    <td width="50%"><img src="docs/screen-scan.png" alt="Full scan results with plain-language reasons"><br><sub><b>Scan.</b> Its own multi-threaded engine. Every verdict says why in plain words, and "unconfirmed" means unconfirmed.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screen-ai.png" alt="Local AI explaining an alert"><br><sub><b>AI, on your PC.</b> Optional local model explains alerts. It can raise an alarm, but it can never switch protection off.</sub></td>
+    <td width="50%"><img src="docs/screen-hardening.png" alt="Hardening page"><br><sub><b>Hardening.</b> Switches on the protections Windows ships turned off. One click on, one click to undo.</sub></td>
+  </tr>
+</table>
+<p align="center"><sub>Screenshots use made-up demo data.</sub></p>
+
+## What you get with Bastion next to Defender
+
+Microsoft Defender is a good antivirus, and Bastion keeps it in charge. Some of its strongest layers are **off by default on home PCs**, and some kinds of checking are outside what an antivirus shows you. That's the gap Bastion fills.
+
+| | Defender out of the box | Defender **+ Bastion** |
+|---|:---:|:---:|
+| Attack-surface reduction rules (Office macros, script droppers, USB) | Off | ✅ One click, with undo |
+| Network protection (bad sites in every app) | Off | ✅ One click |
+| Controlled folder access (ransomware) | Off | ✅ Audit mode, so games and builds keep working |
+| Ransomware bait files + freeze the writer | — | ✅ |
+| New programs from Downloads frozen until checked | — | ✅ |
+| Malware memory scan of new unsigned programs | — | ✅ YARA in memory, 8 s after launch |
+| Remote-control trojan check-ins (beacons) and domain-generator hunting | — | ✅ |
+| Webcam / microphone use by unsigned programs | — | ✅ |
+| Cut a caught program off the internet within seconds | — | ✅ Optional firewall helper, add-only |
+| Phishing sites you open, in every browser | Edge (SmartScreen) | ✅ Edge, Chrome, Brave, Firefox… |
+| Plain-language reason for every alert | Threat name | ✅ Always |
+| Local AI second opinion | — | ✅ Optional, runs on your PC |
+| Rootkit check that runs before Windows loads | Manual | ✅ One button (Defender Offline) |
+| Reminds you about Windows updates and backups | — | ✅ |
+
+<sub>— means Defender has no switch or screen for it. Its cloud and behaviour engines may still catch the same malware in other ways, which is why Bastion keeps it on.</sub>
+
+<details>
+<summary><b>All 16 guards, and what each one watches</b></summary>
+
+| Guard | Watches | When |
+|---|---|---|
+| **Files** | New downloads and documents: hash lists, signatures, archives opened in memory | As they land |
+| **Programs** | Every new process; fake CAPTCHA "press Win+R" attacks, DLL side-loading, memory signatures | 4× a second |
+| **Ransomware** | Hidden bait files and mass file changes; freezes the fastest writer | Every 2 s |
+| **Startup** | Run keys, scheduled tasks, services, start-up folders against a baseline | Every 45 s |
+| **Network** | Connections to known malware servers | Every 10 s |
+| **USB drives** | Autorun tricks and malware on plugged-in drives | Within 3 s of plugging in |
+| **Defender** | Defender on, up to date, not tampered with; schedules scans | Every 10 min |
+| **RAT** | Hidden programs talking out, odd ports, webcam and microphone use | Every 15 s |
+| **Rootkit** | Hidden processes, vulnerable drivers (LOLDrivers list) | Every minute |
+| **Firewall** | Firewall switched off, new allow rules, DNS hijacks, beacons, miners, worm-like sweeps | Every 3 s |
+| **DNS** | Which program looks up which site; known-bad domains; random-name (DGA) hunting | Every 5 s (with the firewall helper) |
+| **Self-protection** | Bastion's own settings and process: put back if anything else changes them | Every 5 s |
+| **AI** | Explains alerts with a local model (optional) | When there is an alert |
+| **Scanner** | Daily scan with its own engine; hands locked files to Defender | Daily, when idle |
+| **Web** | Pages opened in your browsers against phishing lists | Every 30 s |
+| **Updates** | New Bastion versions, verified by checksum, cleans up old installers | Daily |
+
+</details>
+
+## Private by design
+
+- **No account, no ads, no tracking.** Nothing about you, your files or your browsing leaves your PC or phone.
+- **No listening ports.** Bastion never opens a door for anyone to connect in.
+- **It downloads only public block lists** (malware hashes, phishing sites, YARA signatures) and asks GitHub whether a newer Bastion exists.
+- **Its AI runs on your own machine** (via [Ollama](https://ollama.com)), and is built so a malicious file can't talk it into trusting anything: it can only *raise* alerts.
+- **Open source, MIT license.** Every line is here to read. See [PRIVACY.md](PRIVACY.md).
 
 ## Install in 3 steps
 
@@ -26,11 +121,23 @@ A free guard for Windows PCs and Android phones, tablets, Chromebooks and TVs. I
 2. In Downloader, enter `https://github.com/DRAGON12367/Bastion/releases/latest/download/Bastion-Android.apk` and choose **Install**. On Fire TV, allow Downloader under *Settings > My Fire TV > Developer options > Install unknown apps*.
 3. Bastion appears with your apps. Use the remote's arrows and the select button.
 
-Already have Bastion? It tells you when a new version is out, and updates itself on Windows.
+Already have Bastion? It tells you when a new version is out and updates itself (Windows: **Update now**; Android 1.9.1+: **Update now** downloads it and opens the installer). Old installers are deleted afterwards.
 
-Want to check the files first? Every [release](https://github.com/DRAGON12367/Bastion/releases/latest) lists each file's SHA-256 checksum.
+## Bastion for Android
 
-## Works on
+Spyware and stalkerware don't need to break into your phone. Someone only has to install them. Bastion looks for exactly that:
+
+- 🕵️ **Stalkerware check** against the public list kept by the [Echap association](https://github.com/AssoEchap/stalkerware-indicators): hundreds of known spy apps and their signing certificates.
+- 🔑 **Powerful-access audit:** which apps can see your screen, control your phone, read texts, use the microphone or track your location, with extra warnings for banking-trojan and spyware combinations.
+- 🛡️ **DNS firewall (optional):** blocks known phishing sites in every app, on the phone itself. Nothing is routed anywhere else.
+- 🔗 **Link checker:** share any link to Bastion to check it before you open it.
+- 📋 **Phone health:** screen lock, encryption, security-patch age, USB debugging, Private DNS.
+- ⏱️ **24/7:** re-checks every 30 minutes and notifies you when something new looks wrong.
+
+Android doesn't let any app read other apps' data or remove apps by itself, so Bastion shows you what to look at and opens the right settings page.
+
+<details>
+<summary><b>Works on: full device list</b></summary>
 
 | Device | Supported | Notes |
 |---|---|---|
@@ -52,39 +159,31 @@ Want to check the files first? Every [release](https://github.com/DRAGON12367/Ba
 
 What the Android app checks depends on the Android version. Phones on Android 9 or newer also get the Private DNS (dangerous-site blocking) check. On a TV, the screen-lock and Private DNS checks may show as "could be safer": TVs often have no such setting, so you can ignore them.
 
-## What it does
-- **Watches all the time:** new files, programs being started, start-up entries, drivers, network connections, USB drives, camera and microphone use, and ransomware behaviour.
-- **Scans the whole computer** on many threads with its own engine: known-malware lists, public YARA signatures, and its own checks of programs, scripts, documents, archives, shortcuts, disc images, web pages, hidden file streams, memory, drivers, scheduled tasks and browser add-ons.
-- **Hardening page:** switches on Windows and Defender protections that are off by default. Undo puts back what you had.
-- **Web protection:** warns when a known phishing site is opened in your browser, checks links before you open them, and can block dangerous sites for every app with Quad9.
-- **Optional AI:** if you run [Ollama](https://ollama.com), a model on your own PC explains alerts. It can raise an alert but can never trust, release or delete anything.
-- **No account, no ads, no tracking:** nothing about you leaves your PC. An optional anonymous usage ping (off by default) sends only a random id and version, never your IP.
+</details>
 
-## What it does not do
-No program catches everything, and this one has limits you should know:
-- It has no kernel driver (that needs a Microsoft-signed driver), so a deep enough rootkit can hide from it. The Hardening page has a **Defender Offline** button that restarts the PC and scans before Windows loads, where rootkits cannot hide.
-- It sees a new program a fraction of a second after it starts. A program started from Downloads or Temp is **frozen at that moment** and only let go once its check is clean, so it cannot act before the verdict. Programs elsewhere are checked while they run. Strict mode on the Hardening page makes Defender block new, rare programs before they start.
-- Signed programs **downloaded from the internet** are now checked in full, like unsigned ones. Signed programs already on the PC are checked by hash unless you choose the thorough scan.
-- Signatures can be wrong. A match is shown to you; only exact known-malware hashes are quarantined by themselves, and you can undo that.
-- Other programs running as you can no longer end, freeze or write into Bastion (use Exit in the tray to close it). A program that rewrites its settings is caught within 5 seconds and the settings are put back. It is restarted within a minute if anything else closes it. An administrator-level attacker can still get past this, as with any program that is not a Windows service.
-- Without administrator rights some Windows files cannot be read. A full scan hands those folders and files to Defender, which runs as SYSTEM, and the results say how many it checked.
-- It reminds you once a day if Windows has not installed an update in 45 days or no backup (OneDrive folder backup or File History) is set up. Keep Windows updated, keep a real antivirus on, and keep backups.
+## Honest limits
+
+A security tool that claims to catch everything is lying. Here is exactly where Bastion stops:
+
+- **No kernel driver.** That needs a Microsoft-signed driver, so a deep enough rootkit can hide from Bastion. The **Defender Offline** button on the Hardening page restarts the PC and scans before Windows loads, where rootkits can't hide.
+- **It sees a new program a fraction of a second after it starts.** Programs from Downloads or Temp are frozen at that moment until checked; programs elsewhere are checked while they run. Strict mode makes Defender block new, rare programs *before* they start.
+- **Signed programs already on the PC** are checked by hash unless you choose the thorough scan. Signed programs downloaded from the internet get the full check.
+- **Signatures can be wrong.** A match is shown to you. Only exact known-malware hashes are quarantined automatically, and that can be undone.
+- **It isn't a Windows service.** Other programs running as you can't end, freeze or inject into it, and changed settings are put back within 5 seconds, but malware with administrator rights can still get past it.
+- **Some Windows files need administrator rights to read.** A full scan hands those to Defender, which runs as SYSTEM.
+- **Android can't do what Windows can.** No app may read other apps' data or remove them, so the phone app shows and explains; it doesn't delete.
+
+Keep Windows updated, keep Defender (or another antivirus) on, and keep backups. Bastion reminds you about all three.
 
 ## Checking the download
-**[VirusTotal scan of v1.0.0](https://www.virustotal.com/gui/file/8e27244b60c6e50984f0615e1ba06ae623418aa486f37b80517ede8acd3f234e)** — 3 of ~70 engines flag it with generic/heuristic detections, which is normal for an unsigned installer built with PyInstaller. See SECURITY.md.
 
-## Android (beta)
-Bastion for Android checks the apps on your phone for spyware and stalkerware, and checks your phone's security settings. Works on Android 6.0 and newer: phones, tablets, Fire tablets, Android TV, Google TV and Fire TV (see **Works on** above).
-
-1. On your phone or tablet, tap **Download for Android** at the top of this page (on a TV, see the Fire TV / Android TV steps above).
-2. Open it. Android asks you to allow your browser or file app to "install unknown apps": allow it, then tap **Install**.
-3. Android may warn that the developer is unrecognised. That's expected for apps from outside the Play Store.
-
-It re-checks your apps about every 30 minutes, 24/7, and notifies you when something new looks wrong. Share any link to Bastion to check it before you open it, and it helps you turn on dangerous-site blocking (Private DNS with Quad9).
-
-What it can and can't do: it looks at which apps have powerful access (screen control, device admin, texts, microphone, location), matches apps against the public stalkerware list kept by the [Echap association](https://github.com/AssoEchap/stalkerware-indicators), and checks screen lock, encryption, security-patch age and USB debugging. Android does not let any app read other apps' data or remove apps by itself, so Bastion shows you what to look at and opens the right settings page. It sends nothing about you anywhere.
-
-iPhone: Apple does not allow apps from outside the App Store, and iOS apps cannot inspect other apps, so there is no iPhone version.
+Every [release](https://github.com/DRAGON12367/Bastion/releases/latest) lists each file's SHA-256 checksum, and GitHub shows its own checksum next to every file.
+**[VirusTotal scan of v1.0.0](https://www.virustotal.com/gui/file/8e27244b60c6e50984f0615e1ba06ae623418aa486f37b80517ede8acd3f234e)**: 3 of ~70 engines flag it with generic/heuristic detections, which is normal for an unsigned installer built with PyInstaller. See [SECURITY.md](SECURITY.md).
 
 ## Code signing
-Bastion participates in the free open-source code-signing program of the [SignPath Foundation](https://signpath.org/). Free code signing provided by SignPath.io, certificate by SignPath Foundation. Signing is being rolled out; releases made before it is live are unsigned and carry a published SHA-256 and VirusTotal link instead.
+
+Bastion has applied to the free open-source code-signing program of the [SignPath Foundation](https://signpath.org/). Until signing is live, releases are unsigned and carry published SHA-256 checksums instead. See [SIGNING.md](SIGNING.md).
+
+---
+
+<p align="center"><sub>Made in the open · MIT license · <a href="CHANGELOG.md">changelog</a> · <a href="PRIVACY.md">privacy</a> · <a href="SECURITY.md">report a security issue</a></sub></p>
