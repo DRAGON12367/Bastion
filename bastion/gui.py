@@ -312,7 +312,7 @@ class Window(QMainWindow):
         self.cards, self.tiles = {}, {}
         for i, (n, what) in enumerate((("Files", "New downloads and files"), ("Programs", "What starts and how"), ("Ransomware", "Bait files and mass changes"),
                                        ("Startup", "New auto-start entries"), ("Network", "Known bad servers"), ("USB drives", "Checked when plugged in"), ("Defender", "Windows' own engine"),
-                                       ("RAT", "Remote control and spying"), ("Rootkit", "Drivers and hidden programs"), ("Firewall", "Firewall, DNS and malware check-ins"), ("AI", "Explains and learns"), ("Scanner", "Daily scan and signatures"), ("Web", "Phishing sites you open"), ("Updates", "Checks once a day"))):
+                                       ("RAT", "Remote control and spying"), ("Rootkit", "Drivers and hidden programs"), ("Firewall", "Firewall and malware check-ins"), ("DNS", "Which program looks up which site"), ("Self-protection", "Settings and process guard"), ("AI", "Explains and learns"), ("Scanner", "Daily scan and signatures"), ("Web", "Phishing sites you open"), ("Updates", "Checks once a day"))):
             tile = QWidget()
             tile.setObjectName("tile")
             tile.setAttribute(Qt.WA_StyledBackground)
@@ -590,7 +590,9 @@ class Window(QMainWindow):
         self.hud_refresh(colour, head)
         for g in self.ctx.guards:
             ok = g.is_alive() and g.state == "on"
-            c = self.cards[g.label]
+            c = self.cards.get(g.label)
+            if c is None:
+                continue
             c.setText(f"<span style='color:{GOOD if ok else WARN}'>\u25cf {'ONLINE' if ok else g.state.upper()[:22]}</span>")
         u = self.ctx.update
         self.up_box.setVisible(bool(u))
