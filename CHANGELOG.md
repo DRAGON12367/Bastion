@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0 (Windows + Android)
+Firewalls on both devices.
+
+- **Android: firewall (optional, off until you turn it on).** A VPN that stays on the phone and only sees name lookups: nothing else is routed, read or sent anywhere. Known phishing sites get "no such site" in every app, subdomains included. Allowed lookups go to Quad9, which also refuses malware sites and keeps no IP addresses. An extra opt-in cuts apps Bastion flagged off from their servers (Android 10+), with a safety warning for stalkerware situations. It comes back on after a restart, and the screen shows what it blocked. It uses the phone's one VPN slot.
+- **Windows: Lockdown.** One button on the Hardening page: every unknown unsigned program in your folders is cut off the network the moment it connects, until you release it. Signed programs, Windows and trusted programs keep working. Needs the firewall helper.
+- **Windows: DNS guard.** The firewall helper now switches on Windows' own lookup log, so Bastion sees which program looked up which site. A program contacting a known phishing or malware site is reported (browsers at medium level) and, if it is an unsigned program in your folders, cut off. A program trying 15+ random site names that don't exist within two minutes, the way malware with a domain generator hunts for its controller, is reported and cut off.
+
 ## v1.7.0 (Windows + Android)
 Active firewall response, sharper detection and a sleeker look.
 

@@ -500,7 +500,8 @@ class Window(QMainWindow):
         self.cut_on = button("Install firewall cut-off helper", self.helper_on)
         self.cut_off_btn = button("Remove helper and its blocks", self.helper_off)
         self.cut_rel = button("Release selected program", self.cut_release)
-        for b in (self.cut_on, self.cut_off_btn, self.cut_rel):
+        self.lock_btn = button("Lockdown: off", self.toggle_lockdown)
+        for b in (self.cut_on, self.cut_off_btn, self.cut_rel, self.lock_btn):
             h.addWidget(b)
         h.addStretch()
         v.addLayout(h)
@@ -614,6 +615,12 @@ class Window(QMainWindow):
         cut = sorted(set(harden.cut_list()) | set(harden.wanted()), key=str.lower)
         fill(self.cut_table, [(p,) for p in cut], [BAD] * len(cut))
         self.cut_rel.setEnabled(bool(cut))
+        lock = self.ctx.settings["lockdown"]
+        self.lock_btn.setText("Lockdown: ON" if lock else "Lockdown: off")
+        self.lock_btn.setObjectName("main" if lock else "")
+        self.lock_btn.style().unpolish(self.lock_btn)
+        self.lock_btn.style().polish(self.lock_btn)
+        self.lock_btn.setEnabled(ready or lock)
         self.ai_refresh()
         i = self.ctx.intel
         when = time.strftime("%b %d %H:%M", time.localtime(i.updated)) if i.updated else "never"
@@ -903,6 +910,15 @@ class Window(QMainWindow):
     def helper_off(self):
         if self.ask("Remove the firewall cut-off helper and release every program it blocked?"):
             self.work("harden", lambda: (harden.WANTED.unlink(missing_ok=True), harden.run_elevated(harden.helper_remove_script()))[1])
+
+    def toggle_lockdown(self):
+        if self.ctx.settings["lockdown"]:
+            self.ctx.settings["lockdown"] = False
+        elif self.ask("Turn on lockdown?\n\nEvery unsigned program in your folders that Bastion doesn't know will be cut off the network the moment it connects, "
+                      "including your own builds, game mods and small tools. Signed programs, Windows and programs you trusted keep working.\n\n"
+                      "Release a program on this page to let it back on (that trusts it). Automatic responses must be on in Settings."):
+            self.ctx.settings["lockdown"] = True
+        self.refresh()
 
     def cut_release(self):
         row = self.cut_table.currentRow()

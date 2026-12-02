@@ -10,7 +10,7 @@ import time
 import winreg
 from pathlib import Path
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 NO_WINDOW = 0x08000000
 FROZEN = bool(getattr(sys, "frozen", False))
 ROOT = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent.parent
@@ -34,6 +34,7 @@ DEFAULTS = {
     "usage_ping": False,       # OFF unless the owner turns it on: send an anonymous random id + version to the author's counter
     "install_id": "",          # a random id made on this PC; only ever sent if usage_ping is on
     "stopped_by_user": False,  # Exit was chosen: the keep-alive task must not bring it back
+    "lockdown": False,         # with the firewall helper: cut off every unknown unsigned program in user folders that uses the network
     "allow": [],               # paths or sha256 the user trusts
 }
 

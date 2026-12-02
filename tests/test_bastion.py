@@ -1334,3 +1334,58 @@ def test_overlay_skips_the_signature_block():
     assert E.overlay(pe, b"\0" * 0x3400) == (0x1400, 0x2000)
     pe.OPTIONAL_HEADER.DATA_DIRECTORY = [N(VirtualAddress=0, Size=0)] * 4 + [N(VirtualAddress=0x2400, Size=0x1000)]
     assert E.overlay(pe, b"\0" * 0x3400) == (0x1400, 0x1000)
+
+
+DNS_XML = ("<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><EventID>3008</EventID><EventRecordID>{rid}</EventRecordID>"
+           "<Execution ProcessID='{pid}' ThreadID='9'/></System><EventData><Data Name='QueryName'>{name}</Data><Data Name='QueryType'>1</Data>"
+           "<Data Name='QueryOptions'>0</Data><Data Name='QueryStatus'>{st}</Data><Data Name='QueryResults'></Data></EventData></Event>")
+
+
+def test_dns_events_parse_each_event():
+    xml = DNS_XML.format(rid=5, pid=77, name="Login.Evil.Example.", st=0) + "<Event><EventRecordID>6</EventRecordID></Event>" + DNS_XML.format(rid=7, pid=78, name="a.b", st=9003)
+    assert G.dns_events(xml) == [(5, 77, "login.evil.example", 0), (7, 78, "a.b", 9003)]
+    assert G.dns_events(xml.replace("'", '"')) == G.dns_events(xml)
+
+
+def test_random_names_and_parents():
+    assert G.random_name("xq7kz9vbw2lmpt.com") and G.random_name("kdjfqpzlwxrtvbn.net")
+    assert not G.random_name("microsoft.com") and not G.random_name("login.microsoftonline.com") and not G.random_name("qwkzxpvbnmrtl")
+    assert not G.random_name("photography-studio.com")
+    assert G.parents("a.b.evil.com") == ["a.b.evil.com", "b.evil.com", "evil.com"]
+
+
+def test_dns_guard_cuts_off_a_domain_generator(ctx, monkeypatch):
+    g = G.DnsGuard(ctx)
+    g.setup()
+    g.on, g.checked, g.last = True, time.time(), 0
+    names = [f"{''.join('qzxkvbwptrmnlj'[(i * 7 + k) % 14] for k in range(12))}{i}.com" for i in range(20)]
+    xml = "".join(DNS_XML.format(rid=i + 1, pid=4321, name=n, st=9003) for i, n in enumerate(names))
+    monkeypatch.setattr(g, "_query", lambda *a, **k: xml)
+    evil = str(Path.home() / "AppData" / "Local" / "x" / "x.exe")
+    monkeypatch.setattr(g, "_who", lambda pid: ("x.exe", evil))
+    monkeypatch.setattr(g, "signed", lambda exe: False)
+    monkeypatch.setattr(ctx, "examine", lambda *a, **k: None, raising=False)
+    cut = []
+    monkeypatch.setattr(G, "cut_off", lambda c, l, exe, why: cut.append(exe))
+    g.step()
+    assert g.last == 20 and cut == [evil]
+    assert any("random site names" in r[4] for r in ctx.log.latest(20, G.LOW))
+
+
+def test_lockdown_cuts_off_any_unknown_program(ctx, monkeypatch, tmp_path):
+    from types import SimpleNamespace as N
+    monkeypatch.setattr(G, "DATA", tmp_path)
+    fw = G.FirewallGuard(ctx)
+    fw.setup()
+    evil = str(Path.home() / "AppData" / "Roaming" / "app" / "app.exe")
+    conn = N(pid=99, status="ESTABLISHED", laddr=N(ip="192.168.0.5", port=50001), raddr=N(ip="192.168.0.20", port=8080))
+    monkeypatch.setattr(G.psutil, "net_connections", lambda kind: [conn])
+    monkeypatch.setattr(fw, "_exe", lambda pid: evil)
+    cut = []
+    monkeypatch.setattr(G, "cut_off", lambda c, l, exe, why: cut.append(exe))
+    fw.check_ins()
+    assert cut == []                                   # a LAN connection is nothing special normally
+    ctx.settings["lockdown"] = True
+    fw.seen.clear()
+    fw.check_ins()
+    assert cut == [evil]

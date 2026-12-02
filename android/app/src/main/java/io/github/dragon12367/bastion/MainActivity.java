@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         ui.post(telemetry);
+        FirewallVpn.resume(this);
+        ui.postDelayed(this::fillFirewall, 600);
     }
 
     @Override
@@ -361,12 +363,83 @@ public class MainActivity extends Activity {
 
         if (known > 0) list.addView(advice());
 
+        list.addView(section("Firewall"));
+        fwCard = card();
+        fillFirewall();
+        list.addView(fwCard);
+
         list.addView(section("Apps"));
         if (r.apps.isEmpty()) list.addView(note("No installed app has the mix of powerful access that spyware needs."));
         for (Scanner.AppResult a : r.apps) list.addView(appCard(a));
 
         list.addView(section("Phone settings"));
         for (Scanner.Check c : r.checks) list.addView(checkCard(c));
+    }
+
+    static final int VPN_OK = 71;
+    private LinearLayout fwCard;
+
+    /** The firewall card: on/off, what it blocked, and the opt-in to cut flagged apps off. */
+    private void fillFirewall() {
+        if (fwCard == null) return;
+        fwCard.removeAllViews();
+        boolean on = FirewallVpn.running;
+        boolean cut = prefs.getBoolean("fw_cut_flagged", false);
+        fwCard.addView(text(on ? "Firewall is on" : "Firewall is off", 16, on ? GOOD : DIM, true));
+        fwCard.addView(space(6));
+        fwCard.addView(text(on ? FirewallVpn.blocked.get() + " lookups blocked, " + FirewallVpn.passed.get() + " allowed since it started."
+                : "Blocks known phishing and malware sites in every app, and can cut flagged apps off from their servers.", 14, TEXT, false));
+        if (on) for (String r : FirewallVpn.recent()) fwCard.addView(text("✕ " + r, 12, WARN, false));
+        fwCard.addView(space(8));
+        fwCard.addView(button(on ? "Turn firewall off" : "Turn firewall on", !on, v -> setFirewall(!on)));
+        fwCard.addView(space(6));
+        fwCard.addView(button(cut ? "Cutting off flagged apps: ON" : "Cut off flagged apps too: OFF", false, v -> {
+            if (!prefs.getBoolean("fw_cut_flagged", false)) {
+                new android.app.AlertDialog.Builder(this).setTitle("Cut off flagged apps?")
+                        .setMessage("Apps Bastion marks \"Check this app\" or \"Known stalkerware\" will no longer reach their servers (Android 10+).\n\nIf someone installed stalkerware on purpose, they may notice it stopped sending. If you could be in danger, talk to a support service first.")
+                        .setPositiveButton("Cut them off", (d, w) -> { prefs.edit().putBoolean("fw_cut_flagged", true).apply(); fillFirewall(); })
+                        .setNegativeButton("Cancel", null).show();
+            } else {
+                prefs.edit().putBoolean("fw_cut_flagged", false).apply();
+                fillFirewall();
+            }
+        }));
+        fwCard.addView(space(6));
+        fwCard.addView(note("How it works: a VPN that stays on this phone and only sees name lookups. Nothing else is routed, read or sent anywhere. Allowed lookups go to Quad9 (Swiss non-profit, no IP logging), which also refuses malware sites. "
+                + "It uses the phone's one VPN slot, so it can't run beside another VPN. If Private DNS is set to a provider, that provider answers instead."));
+    }
+
+    private void setFirewall(boolean on) {
+        prefs.edit().putBoolean("fw_on", on).apply();
+        if (!on) {
+            startService(new Intent(this, FirewallVpn.class).setAction(FirewallVpn.STOP));
+            ui.postDelayed(this::fillFirewall, 500);
+            return;
+        }
+        Intent ask = android.net.VpnService.prepare(this);
+        if (ask != null) {
+            try {
+                startActivityForResult(ask, VPN_OK);
+            } catch (RuntimeException e) {
+                say("This device does not allow VPN apps.");
+            }
+        } else {
+            onActivityResult(VPN_OK, RESULT_OK, null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != VPN_OK) return;
+        if (result == RESULT_OK) {
+            startService(new Intent(this, FirewallVpn.class));
+            say("Firewall on.");
+        } else {
+            prefs.edit().putBoolean("fw_on", false).apply();
+            say("Firewall not turned on: Android's VPN permission was not given.");
+        }
+        ui.postDelayed(this::fillFirewall, 800);
     }
 
     private View advice() {

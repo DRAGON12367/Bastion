@@ -8,6 +8,7 @@ import os
 import queue
 import re
 import string
+import subprocess
 import threading
 import time
 import winreg
@@ -1251,7 +1252,8 @@ class FirewallGuard(Guard):
                 continue
             ip, port = c.raddr.ip, c.raddr.port
             pub = public_ip(ip)
-            if not pub and (port not in SPREAD_PORTS or ip.startswith(("127.", "::1"))):
+            lock = self.ctx.settings["lockdown"]
+            if ip.startswith(("127.", "::1", "::ffff:127.")) or not (pub or port in SPREAD_PORTS or lock):
                 continue
             key = (c.pid, c.laddr.port, ip)
             live.add(key)
@@ -1261,6 +1263,8 @@ class FirewallGuard(Guard):
             exe = self._exe(c.pid)
             if not exe:
                 continue
+            if lock and self.once(("lockdown", exe)):
+                cut_off(self.ctx, self.label, exe, f"Lockdown is on and this unknown, unsigned program connected to {ip}:{port}")
             if pub:
                 self.conns.setdefault((exe, ip), deque(maxlen=12)).append(now)
             if port in RAT_PORTS or port in MINER_PORTS:
@@ -1306,6 +1310,130 @@ class FirewallGuard(Guard):
     signed = RatGuard.signed
     once = RatGuard.once
     windows = staticmethod(RatGuard.windows)
+
+
+DNS_LOG = "Microsoft-Windows-DNS-Client/Operational"
+BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "iexplore.exe"}
+_FIELDS = [re.compile(r) for r in (r"<EventRecordID>(\d+)<", r"ProcessID='(\d+)'", r"<Data Name='QueryName'>([^<]*)<", r"<Data Name='QueryStatus'>(\d+)<")]
+
+
+def dns_events(xml):
+    """(record id, process id, name, status) from wevtutil's XML for DNS-client event 3008 (a finished lookup). Each event is read on its own."""
+    out = []
+    for ev in xml.replace('"', "'").split("</Event>"):
+        m = [f.search(ev) for f in _FIELDS]
+        if all(m):
+            out.append((int(m[0].group(1)), int(m[1].group(1)), m[2].group(1).strip().lower().rstrip("."), int(m[3].group(1))))
+    return out
+
+
+def parents(name, most=5):
+    """The name and the sites above it: a.b.evil.com, b.evil.com, evil.com."""
+    out, parts = [], name.split(".")
+    for i in range(min(most, len(parts) - 1)):
+        out.append(".".join(parts[i:]))
+    return out
+
+
+def random_name(name):
+    """True for a machine-made site name (as malware's domain generators make): a long, vowel-poor, high-entropy first label."""
+    parts = name.split(".")
+    if len(parts) < 2:
+        return False                 # single words: Chrome's own intranet probes
+    label = max(parts[:-1], key=len)
+    if len(label) < 10 or not label.isalnum():
+        return False
+    ent = E.entropy(label.encode())
+    vowels = sum(c in "aeiou" for c in label) / len(label)
+    return ent > 3.2 and (vowels < 0.3 or any(c.isdigit() for c in label))
+
+
+class DnsGuard(Guard):
+    """Reads Windows' own log of finished name lookups (switched on by the firewall helper) to see which program looked up which site.
+    Known phishing and malware sites are reported, and unsigned programs in user folders that look them up are cut off. A program
+    hunting through many random names that do not exist is how malware with a domain generator finds its controller."""
+    label, every = "DNS", 5.0
+
+    def setup(self):
+        self.last, self.checked, self.on = None, 0.0, False
+        self.misses, self.told, self.sign = {}, set(), {}
+
+    def status(self):
+        return "on" if self.on else "needs the firewall helper"
+
+    def _query(self, xpath, count, newest=False):
+        cmd = ["wevtutil", "qe", DNS_LOG, f"/q:{xpath}", "/f:xml", f"/c:{count}"] + (["/rd:true"] if newest else [])
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, creationflags=0x08000000).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    def step(self):
+        if time.time() - self.checked > 600:
+            self.checked = time.time()
+            try:
+                self.on = "enabled: true" in subprocess.run(["wevtutil", "gl", DNS_LOG], capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout
+            except (OSError, subprocess.SubprocessError):
+                self.on = False
+        if not self.on:
+            return
+        if self.last is None:                                  # start from now, not from old history
+            got = dns_events(self._query("*[System[(EventID=3008)]]", 1, newest=True))
+            self.last = got[0][0] if got else 0
+            return
+        events = dns_events(self._query(f"*[System[(EventID=3008) and (EventRecordID>{self.last})]]", 3000))
+        if not events:
+            return
+        self.last = max(r for r, _, _, _ in events)
+        now = time.time()
+        for _, pid, name, status in events:
+            if not name or self.ctx.settings.allowed(name):
+                continue
+            why = next((w for w in map(self.ctx.intel.bad_site, parents(name)) if w), None)
+            if why and self.once(("site", pid, name)):
+                self.bad(pid, name, why)
+            if status == 9003 and random_name(name):           # 9003: the name does not exist
+                q = self.misses.setdefault(pid, deque(maxlen=64))
+                q.append((now, name))
+                fresh = {n for t, n in q if now - t <= 120}
+                if len(fresh) >= 15 and self.once(("dga", pid)):
+                    self.dga(pid, sorted(fresh)[:5], len(fresh))
+        for pid in [p for p, q in self.misses.items() if now - q[-1][0] > 600]:
+            del self.misses[pid]
+
+    def _who(self, pid):
+        try:
+            p = psutil.Process(pid)
+            return p.name(), p.exe() or ""
+        except psutil.Error:
+            return "A program", ""
+
+    def _unsigned_user(self, exe):
+        return bool(exe) and user_writable(exe) and not self.signed(exe)
+
+    def bad(self, pid, name, why):
+        who, exe = self._who(pid)
+        browser = who.lower() in BROWSERS
+        self.ctx.log.add(MEDIUM if browser else HIGH, self.label, f"{who} looked up a site on the {why}",
+                         f"Site: {name}\n{exe or 'process ' + str(pid)}\n" + ("If you just clicked a link, close that tab and don't enter anything." if browser else
+                                                                              "A program contacting a known phishing or malware site on its own is a strong sign of infection."), exe or name)
+        if not browser and self._unsigned_user(exe):
+            self.ctx.examine(exe, self.label, deep=True)
+            cut_off(self.ctx, self.label, exe, f"looked up {name} ({why})")
+
+    def dga(self, pid, sample, n):
+        who, exe = self._who(pid)
+        if who.lower() in BROWSERS or (exe and self.ctx.settings.allowed(exe)):
+            return
+        unsigned = self._unsigned_user(exe)
+        self.ctx.log.add(HIGH if unsigned else MEDIUM, self.label, f"{who} is trying many random site names that don't exist",
+                         f"{exe or 'process ' + str(pid)}\n{n} in two minutes, for example: {', '.join(sample)}\nMalware with a domain generator does this to find its controller.", exe or who)
+        if unsigned:
+            self.ctx.examine(exe, self.label, deep=True)
+            cut_off(self.ctx, self.label, exe, f"tried {n} random, non-existent site names in two minutes")
+
+    signed = RatGuard.signed
+    once = RatGuard.once
 
 
 class ScanGuard(Guard):
@@ -1436,7 +1564,7 @@ class Context:
         self.held = {}       # pid -> (psutil.Process, why)
 
     def start(self):
-        self.guards = [self.ransom, FileGuard(self), ProcessGuard(self), StartupGuard(self), NetworkGuard(self), DriveGuard(self), DefenderGuard(self), RatGuard(self), RootkitGuard(self), FirewallGuard(self), AIGuard(self), ScanGuard(self), WebGuard(self), UpdateGuard(self)]
+        self.guards = [self.ransom, FileGuard(self), ProcessGuard(self), StartupGuard(self), NetworkGuard(self), DriveGuard(self), DefenderGuard(self), RatGuard(self), RootkitGuard(self), FirewallGuard(self), DnsGuard(self), AIGuard(self), ScanGuard(self), WebGuard(self), UpdateGuard(self)]
         self.log.listeners.append(self.ai.offer)
         for g in self.guards:
             g.start()

@@ -53,6 +53,15 @@
             android:name=".GuardJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- The optional firewall: a VPN that stays on the phone and only sees name lookups (DNS). Off until the owner turns it on. -->
+        <service
+            android:name=".FirewallVpn"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
         <receiver
             android:name=".BootReceiver"
             android:exported="false">

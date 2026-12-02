@@ -354,6 +354,8 @@ def helper_install_script():
         "$u = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest; "
         f"Register-ScheduledTask -TaskName '{TASK}' -Action $a -Trigger $t -Settings $s -Principal $u -Force | Out-Null",
         f"Start-ScheduledTask -TaskName '{TASK}'",
+        # Windows' own log of name lookups (which program asked for which site): read by Bastion's DNS guard, kept on this PC, 8 MB rolling.
+        "wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:8388608; if ($LASTEXITCODE) { throw 'DNS log could not be switched on' }",
     ])
 
 
@@ -362,6 +364,7 @@ def helper_remove_script():
         f"Stop-ScheduledTask -TaskName '{TASK}' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName '{TASK}' -Confirm:$false -ErrorAction SilentlyContinue",
         f"Remove-NetFirewallRule -Group '{CUT}' -ErrorAction SilentlyContinue",
         f"if (Test-Path {quoted(HELPER_DIR)}) {{ Remove-Item -LiteralPath {quoted(HELPER_DIR)} -Recurse -Force }}",
+        "wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:false",
     ])
 
 
@@ -388,7 +391,7 @@ def status(d):
         ("Protected folders", d["cfa"] in (1, 2), {0: "Off", 1: "Blocking", 2: "Logging only, so your games and builds keep working"}.get(d["cfa"], "Custom")),
         *[(layer, all(reg_read(k, n) == v for l, k, n, v in REG if l == layer), note) for layer, note in REG_NOTES.items()],
         ("Windows tools cut off from the web", firewall_on(), ", ".join(NO_NET)),
-        ("Firewall cut-off helper", helper_ready(), f"Cuts caught programs off the network in seconds. {len(cut_list())} cut off now. Use the buttons below"),
+        ("Firewall cut-off helper", helper_ready(), f"Cuts caught programs off the network in seconds, and lets Bastion see which program looks up which site. {len(cut_list())} cut off now"),
         ("Strict mode", bool(d.get("strict")), "Blocks programs that are new and rare worldwide. Optional: it can block your own builds"),
         ("Dangerous-site blocking (Quad9)", quad9_on(), "Blocks known malware and phishing sites in every browser and app. Use the button below"),
         ("Secure Boot", reg_read(r"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") == 1, "Stops rootkits that load before Windows"),
