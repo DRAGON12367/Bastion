@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.10.0 (Windows)
+A learned malware model.
+
+- **Second opinion from machine learning.** Unsigned programs are also judged by the EMBER2024 model (Apache-2.0), trained on millions of real programs. It runs entirely on your PC; nothing is uploaded.
+- **Careful by design.** It only counts when it is at least 97% sure, counts double for downloaded programs and half for installers and home-made tools, and can never get a file removed on its own: a file it alone distrusts is shown as Suspicious for you to decide.
+
 ## v1.9.2 (Windows)
 Bastion stands on its own.
 

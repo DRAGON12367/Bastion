@@ -4,3 +4,5 @@ watchdog==7.1.0
 pefile==2024.8.26
 requests==2.34.2
 yara-python==4.5.4
+numpy==2.4.6
+# signify==0.7.1 is also needed (source-only, so build.ps1 installs it separately)

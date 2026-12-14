@@ -6,6 +6,8 @@ if (-not (Test-Path .buildenv)) { python -m venv .buildenv }
 $py = "$root\.buildenv\Scripts\python.exe"
 & $py -m pip install --quiet --only-binary :all: -r requirements.txt pyinstaller==6.22.3
 if ($LASTEXITCODE) { throw 'pip failed' }
+& $py -m pip install --quiet signify==0.7.1     # the learned model reads signatures with it; only published as source
+if ($LASTEXITCODE) { throw 'pip signify failed' }
 $ver = [regex]::Match((Get-Content bastion\core.py -Raw), 'VERSION = "([0-9.]+)"').Groups[1].Value
 $n = (($ver -split '\.') + '0') -join ','
 @"
@@ -15,9 +17,9 @@ VSVersionInfo(ffi=FixedFileInfo(filevers=($n), prodvers=($n), mask=0x3f, flags=0
  VarFileInfo([VarStruct('Translation',[1033,1200])])])
 "@ | Out-File -Encoding utf8 packaging\version.txt
 # One folder, no packer, no self-extraction to Temp: starts faster, and antivirus programs distrust the other ways.
-$skip = 'tkinter','numpy','PySide6.QtNetwork','PySide6.QtQml','PySide6.QtQuick','PySide6.QtPdf','PySide6.QtWebEngineCore' | ForEach-Object { '--exclude-module', $_ }
+$skip = 'tkinter','PySide6.QtNetwork','PySide6.QtQml','PySide6.QtQuick','PySide6.QtPdf','PySide6.QtWebEngineCore' | ForEach-Object { '--exclude-module', $_ }
 $ErrorActionPreference = 'Continue'    # PyInstaller reports progress on the error stream
-& $py -m PyInstaller --noconfirm --clean --log-level ERROR --windowed --onedir --noupx --name Bastion --icon bastion.ico --version-file packaging\version.txt --distpath dist --workpath build @skip main.py
+& $py -m PyInstaller --noconfirm --clean --log-level ERROR --windowed --onedir --noupx --name Bastion --icon bastion.ico --version-file packaging\version.txt --add-data 'bastion\ml\EMBER2024_PE.model;bastion\ml' --add-data 'bastion\ml\pefile_warnings.txt;bastion\ml' --add-data 'bastion\ml\LICENSE-EMBER2024.txt;bastion\ml' --hidden-import bastion.ml --hidden-import bastion.ml.pefeatures --collect-data mscerts --collect-data signify --distpath dist --workpath build @skip main.py
 if ($LASTEXITCODE) { throw 'PyInstaller failed' }
 $ErrorActionPreference = 'Stop'
 Copy-Item README.md, PRIVACY.md, THIRD-PARTY.md dist\Bastion\

@@ -1405,3 +1405,37 @@ def test_update_button_comes_back_after_a_restart(ctx, monkeypatch, tmp_path):
     assert ctx.update == offer and calls == [1]       # asked again at start, so the button is back
     g.step()
     assert calls == [1]                                # then only once a day
+
+
+def test_learned_model_rules(monkeypatch):
+    from bastion import ml
+    monkeypatch.setattr(ml, "available", lambda: True)
+    monkeypatch.setattr(ml, "score", lambda d: 0.99)
+    r = E.Result("x.exe"); E.learned(b"MZ" + b"\0" * 100, r, internet=True)
+    assert r.ml == 50 and r.score == 50
+    r = E.Result("x.exe"); E.learned(b"MZ" + b"\0" * 100, r, internet=False)
+    assert r.ml == 25
+    r = E.Result("x.exe"); E.learned(b"MZ Inno Setup", r, internet=True)
+    assert r.ml == 25                       # installers wrap payloads the model cannot see into
+    monkeypatch.setattr(ml, "score", lambda d: 0.9)
+    r = E.Result("x.exe"); E.learned(b"MZ", r, internet=True)
+    assert r.ml == 0 and not r.reasons
+    monkeypatch.setattr(ml, "score", lambda d: 1 / 0)
+    E.learned(b"MZ", E.Result("x.exe"))     # a model failure never breaks a scan
+
+
+def test_learned_model_alone_never_removes(monkeypatch):
+    r = E.Result("x.exe")
+    monkeypatch.setattr(E, "inspect", lambda path, data, res, *a: (res.add(50, "model"), setattr(res, "ml", 50), res.add(45, "other")))
+    assert E.Engine.judge(r, b"MZ").verdict == E.SUSPICIOUS
+    r = E.Result("x.exe")
+    monkeypatch.setattr(E, "inspect", lambda path, data, res, *a: (res.add(50, "model"), setattr(res, "ml", 50), res.add(95, "other")))
+    assert E.Engine.judge(r, b"MZ").verdict == E.DANGEROUS
+
+
+def test_learned_model_trusts_a_real_windows_program():
+    from bastion import ml
+    if not ml.available():
+        pytest.skip("model needs pefile + signify")
+    data = Path(os.environ["WINDIR"], "System32", "notepad.exe").read_bytes()
+    assert ml.score(data) < 0.5

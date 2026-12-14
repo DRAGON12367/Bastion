@@ -59,6 +59,7 @@ class Result:
     reasons: list = field(default_factory=list)
     sha256: str = ""
     error: str = ""
+    ml: int = 0             # points the learned model added: it may raise a file to SUSPICIOUS, never further by itself
 
     def add(self, points, why):
         self.score += points
@@ -245,6 +246,8 @@ def inspect(path, data, res, is_signed=None, internet=False):
         res.add(80, f"a program pretending to be {ext}")
     if pe:
         _inspect_pe(data, res, is_signed is False, ext)
+        if is_signed is False and ext == ".exe":
+            learned(data, res, internet)
         if is_signed:
             res.score = min(res.score, 40)
         elif is_signed is False:
@@ -327,6 +330,21 @@ def runnable(data):
         return bool(pe.OPTIONAL_HEADER.AddressOfEntryPoint) and any(s.Characteristics & 0x20000000 and s.SizeOfRawData for s in pe.sections)
     except (pefile.PEFormatError, ValueError, IndexError, AttributeError):
         return True
+
+
+def learned(data, res, internet=False):
+    """The EMBER2024 model (trained on millions of programs) gives a second opinion on unsigned programs. It is strongest on downloads;
+    installers wrap compressed payloads it cannot see into, and home-built tools look unusual to it, so those count for half."""
+    try:
+        from . import ml
+        p = ml.score(data) if ml.available() else None
+    except Exception:
+        return
+    if p is None or p < 0.97:
+        return
+    pts = 50 if internet and not any(m in data for m in CARRIERS) else 25
+    res.add(pts, f"looks like known malware to the learned model ({p:.0%})")
+    res.ml += pts
 
 
 def _inspect_pe(data, res, unsigned=False, ext=".exe"):
@@ -566,6 +584,8 @@ class Engine:
             return res
         inspect(res.path, data, res, is_signed, internet)
         res.verdict = DANGEROUS if res.score >= 90 else SUSPICIOUS if res.score >= 60 else CLEAN
+        if res.verdict == DANGEROUS and res.score - res.ml < 90:
+            res.verdict = SUSPICIOUS        # the model alone never gets a file removed
         return res
 
 

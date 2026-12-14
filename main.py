@@ -1,4 +1,4 @@
-"""Bastion: 24/7 guard that works alongside your antivirus.   main.py [--tray] [--keepalive] [--stop] [--uninstall]"""
+"""Bastion: 24/7 guard that works alongside your antivirus.   main.py [--tray] [--keepalive] [--stop] [--uninstall] [--check-ml]"""
 import ctypes
 import multiprocessing
 import os
@@ -21,6 +21,14 @@ k32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 def main():
     k32.SetDllDirectoryW("")        # never load a library from whatever folder this was started in
     os.chdir(core.SYSTEM32)
+    if "--check-ml" in sys.argv:        # release check: does the learned model load in this build? Answer goes to DATA/ml_check.txt
+        from bastion import ml
+        try:
+            out = f"available={ml.available()} notepad={ml.score(open(os.path.join(core.SYSTEM32, 'notepad.exe'), 'rb').read())}"
+        except Exception as e:
+            import traceback; out = traceback.format_exc()
+        (core.DATA / "ml_check.txt").write_text(out)
+        return 0
     show, stop = k32.CreateEventW(None, False, False, SHOW), k32.CreateEventW(None, False, False, STOP)
     if "--stop" in sys.argv or "--uninstall" in sys.argv:
         k32.SetEvent(stop)
